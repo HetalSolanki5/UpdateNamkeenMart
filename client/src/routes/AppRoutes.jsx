@@ -1,5 +1,5 @@
 import React from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 
 // ---- Auth Pages ----
 import LandingPage from '../pages/auth/LandingPage.jsx';
@@ -60,31 +60,76 @@ const AppRoutes = () => {
   return (
     <Routes>
       {/* Public routes */}
-      <Route path="/" element={<LandingPage />} />
+      <Route path="/" element={<Navigate to="/customer/shop" replace />} />
+      <Route path="/portal" element={<LandingPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register/customer" element={<RegisterCustomerPage />} />
       <Route path="/register/wholesaler" element={<RegisterWholesalerPage />} />
 
-      {/* ===== Customer Area — ProtectedRoute + CustomerLayout as nested routes ===== */}
-      <Route
-        path="/customer"
-        element={
-          <ProtectedRoute allowedRoles={['customer']}>
-            <CustomerLayout />
-          </ProtectedRoute>
-        }
-      >
+      {/* ===== Customer Browsing & Shopping Area (Publicly browsable; orders & checkout protected) ===== */}
+      <Route path="/customer" element={<CustomerLayout />}>
         <Route index element={<CustomerHome />} />
         <Route path="shop" element={<ShopPage />} />
         <Route path="product/:id" element={<ProductDetailPage />} />
         <Route path="cart" element={<CartPage />} />
-        <Route path="checkout" element={<CheckoutPage />} />
-        <Route path="orders" element={<MyOrdersPage />} />
-        <Route path="orders/:id" element={<OrderDetailPage />} />
-        <Route path="orders/:id/tracking" element={<OrderTrackingPage />} />
-        <Route path="invoices" element={<InvoicesListPage />} />
-        <Route path="invoices/:orderId" element={<InvoicePage />} />
-        <Route path="addresses" element={<AddressesPage />} />
+
+        {/* Protected Customer Routes (Requires Login) */}
+        <Route
+          path="checkout"
+          element={
+            <ProtectedRoute allowedRoles={['customer']}>
+              <CheckoutPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="orders"
+          element={
+            <ProtectedRoute allowedRoles={['customer']}>
+              <MyOrdersPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="orders/:id"
+          element={
+            <ProtectedRoute allowedRoles={['customer']}>
+              <OrderDetailPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="orders/:id/tracking"
+          element={
+            <ProtectedRoute allowedRoles={['customer']}>
+              <OrderTrackingPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="invoices"
+          element={
+            <ProtectedRoute allowedRoles={['customer']}>
+              <InvoicesListPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="invoices/:orderId"
+          element={
+            <ProtectedRoute allowedRoles={['customer']}>
+              <InvoicePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="addresses"
+          element={
+            <ProtectedRoute allowedRoles={['customer']}>
+              <AddressesPage />
+            </ProtectedRoute>
+          }
+        />
       </Route>
 
       {/* ===== Wholesaler Area — ProtectedRoute + WholesalerLayout as nested routes ===== */}

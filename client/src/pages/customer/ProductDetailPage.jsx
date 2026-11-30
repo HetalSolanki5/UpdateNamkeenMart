@@ -65,7 +65,13 @@ const ProductDetailPage = () => {
   const handleAddToCart = async () => {
     if (!selectedVariant || selectedVariant.stockStatus === 'out_of_stock') return;
     setAddingToCart(true);
-    const result = await addItem(selectedVariant._id, quantity);
+    const result = await addItem(selectedVariant, quantity, {
+      variant: selectedVariant,
+      product,
+      sellingPrice: selectedVariant.sellingPrice,
+      productName: product?.productName,
+      productImages: product?.productImages
+    });
     setAddingToCart(false);
 
     if (result.success) {
@@ -79,7 +85,13 @@ const ProductDetailPage = () => {
   const handleBuyNow = async () => {
     if (!selectedVariant || selectedVariant.stockStatus === 'out_of_stock') return;
     setAddingToCart(true);
-    const result = await addItem(selectedVariant._id, quantity);
+    const result = await addItem(selectedVariant, quantity, {
+      variant: selectedVariant,
+      product,
+      sellingPrice: selectedVariant.sellingPrice,
+      productName: product?.productName,
+      productImages: product?.productImages
+    });
     setAddingToCart(false);
 
     if (result.success) {

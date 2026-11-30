@@ -123,6 +123,16 @@ export const createAdminProduct = async (data) => {
 };
 
 /**
+ * Delete a product and its variants (DELETE /api/admin/products/:id)
+ * @param {string} productId
+ * @returns {Promise<{ message: string }>}
+ */
+export const deleteAdminProduct = async (productId) => {
+  const response = await axiosClient.delete(`/admin/products/${productId}`);
+  return response.data;
+};
+
+/**
  * Get admin products with variants, stock & pricing (GET /api/admin/products)
  * @param {Object} params - { search, category, page, limit }
  */

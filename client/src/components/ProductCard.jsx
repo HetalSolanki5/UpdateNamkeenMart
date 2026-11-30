@@ -44,7 +44,13 @@ const ProductCard = ({ product }) => {
 
     setAdding(true);
     setFeedback(null);
-    const result = await addItem(defaultVariant._id, 1);
+    const result = await addItem(defaultVariant, 1, {
+      variant: defaultVariant,
+      product,
+      sellingPrice: defaultVariant.sellingPrice,
+      productName: product.productName,
+      productImages: product.productImages
+    });
     setAdding(false);
 
     if (result.success) {

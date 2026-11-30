@@ -57,20 +57,39 @@ const CustomerLayout = () => {
             </NavLink>
           </nav>
 
-          {/* User info & Logout */}
+          {/* User info & Logout / Login */}
           <div className="flex items-center space-x-3">
-            <div className="text-right hidden sm:block">
-              <span className="text-xs text-white/80 block">Welcome,</span>
-              <span className="text-sm font-semibold text-white block">
-                {user?.name || 'Customer'}
-              </span>
-            </div>
-            <button
-              onClick={handleLogout}
-              className="text-xs bg-white text-[#C62828] hover:bg-gray-100 font-semibold px-3 py-1.5 rounded transition"
-            >
-              Logout
-            </button>
+            {user ? (
+              <>
+                <div className="text-right hidden sm:block">
+                  <span className="text-xs text-white/80 block">Welcome,</span>
+                  <span className="text-sm font-semibold text-white block">
+                    {user?.name || 'Customer'}
+                  </span>
+                </div>
+                <button
+                  onClick={handleLogout}
+                  className="text-xs bg-white text-[#C62828] hover:bg-gray-100 font-semibold px-3 py-1.5 rounded transition cursor-pointer"
+                >
+                  Logout
+                </button>
+              </>
+            ) : (
+              <div className="flex items-center space-x-2">
+                <Link
+                  to="/login?role=customer"
+                  className="text-xs bg-white text-[#C62828] hover:bg-gray-100 font-bold px-3 py-1.5 rounded transition shadow-2xs"
+                >
+                  Login
+                </Link>
+                <Link
+                  to="/register/customer"
+                  className="hidden sm:inline-block text-xs bg-[#8E1B1B] text-white hover:bg-[#701515] font-semibold px-3 py-1.5 rounded transition"
+                >
+                  Register
+                </Link>
+              </div>
+            )}
           </div>
         </div>
       </header>

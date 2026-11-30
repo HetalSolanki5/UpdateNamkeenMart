@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext.jsx';
 import { useCart } from '../../context/CartContext.jsx';
 import Loader from '../../components/Loader.jsx';
 import EmptyState from '../../components/EmptyState.jsx';
 
 const CartPage = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { cart, loading, refreshCart, updateItem, removeItem, clearCartItems } = useCart();
   const [itemErrors, setItemErrors] = useState({});
   const [updatingId, setUpdatingId] = useState(null);
@@ -54,7 +56,12 @@ const CartPage = () => {
 
   const handleProceedToCheckout = () => {
     if (items.length > 0) {
-      navigate('/customer/checkout');
+      if (!user) {
+        // Guest user: Redirect to login with redirect back to checkout
+        navigate('/login?role=customer&redirect=/customer/checkout');
+      } else {
+        navigate('/customer/checkout');
+      }
     }
   };
 

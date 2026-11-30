@@ -51,9 +51,13 @@ const LoginPage = () => {
     try {
       const user = await loginUser({ email, password, role });
       
-      // Navigate to the respective dashboard/portal based on role
+      // Navigate to the respective dashboard/portal based on role or redirect param
       const targetRole = user?.role || role;
-      if (targetRole === 'admin') {
+      const redirectParam = searchParams.get('redirect');
+
+      if (redirectParam && targetRole === 'customer') {
+        navigate(redirectParam);
+      } else if (targetRole === 'admin') {
         navigate('/admin');
       } else if (targetRole === 'wholesaler') {
         navigate('/wholesaler');

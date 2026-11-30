@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { getAdminProducts, updateAdminVariant, updateAdminStock, createAdminProduct } from '../../api/adminApi.js';
+import { getAdminProducts, updateAdminVariant, updateAdminStock, createAdminProduct, deleteAdminProduct } from '../../api/adminApi.js';
 import { getCategories } from '../../api/catalogApi.js';
 import Loader from '../../components/Loader.jsx';
 import EmptyState from '../../components/EmptyState.jsx';
@@ -20,11 +20,13 @@ const AdminProductsPage = () => {
   const [showAddModal, setShowAddModal] = useState(false);
   const [creating, setCreating] = useState(false);
   const [createFeedback, setCreateFeedback] = useState(null);
+  const [imagePreview, setImagePreview] = useState(null);
   const [newProductData, setNewProductData] = useState({
     productName: '',
     categoryId: '',
     productRange: 'regular',
     description: '',
+    productImage: '',
     weight: '250',
     unit: 'g',
     sellingPrice: '',
@@ -36,6 +38,8 @@ const AdminProductsPage = () => {
   // Edit Modal State
   const [editingVariant, setEditingVariant] = useState(null);
   const [editProduct, setEditProduct] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
+  const [actionAlert, setActionAlert] = useState(null);
   const [formFields, setFormFields] = useState({
     sellingPrice: '',
     wholesalePrice: '',
@@ -79,12 +83,36 @@ const AdminProductsPage = () => {
 
   const handleOpenAddModal = () => {
     setCreateFeedback(null);
+    setImagePreview(null);
     setShowAddModal(true);
   };
 
   const handleCloseAddModal = () => {
     setShowAddModal(false);
     setCreateFeedback(null);
+    setImagePreview(null);
+  };
+
+  const handleImageFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setCreateFeedback({ type: 'error', message: 'Please select a valid image file (JPG, PNG, WEBP).' });
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setCreateFeedback({ type: 'error', message: 'Image size should be less than 5MB.' });
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      setImagePreview(reader.result);
+      setNewProductData((prev) => ({ ...prev, productImage: reader.result }));
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleCreateProduct = async (e) => {
@@ -110,6 +138,7 @@ const AdminProductsPage = () => {
         productName: newProductData.productName.trim(),
         productRange: newProductData.productRange,
         description: newProductData.description.trim(),
+        productImages: newProductData.productImage ? [newProductData.productImage] : [],
         variants: [
           {
             weight: Number(newProductData.weight),
@@ -126,7 +155,7 @@ const AdminProductsPage = () => {
 
       await createAdminProduct(payload);
 
-      setCreateFeedback({ type: 'success', message: 'Product created successfully with initial stock & variant!' });
+      setCreateFeedback({ type: 'success', message: 'Product created successfully with image, price & stock!' });
       
       // Reset form
       setNewProductData({
@@ -134,6 +163,7 @@ const AdminProductsPage = () => {
         categoryId: categories[0]?._id || '',
         productRange: 'regular',
         description: '',
+        productImage: '',
         weight: '250',
         unit: 'g',
         sellingPrice: '',
@@ -141,6 +171,7 @@ const AdminProductsPage = () => {
         stockQuantity: '50',
         lowStockThreshold: '10'
       });
+      setImagePreview(null);
 
       // Refresh product list
       await fetchProducts();
@@ -174,6 +205,33 @@ const AdminProductsPage = () => {
     setEditingVariant(null);
     setEditProduct(null);
     setFeedback(null);
+  };
+
+  const handleDeleteProduct = async (product) => {
+    const confirmDelete = window.confirm(
+      `Are you sure you want to permanently delete "${product.productName}"?\n\nThis will remove the product, all its variants, and stock records.`
+    );
+    if (!confirmDelete) return;
+
+    setDeletingId(product._id);
+    setActionAlert(null);
+
+    try {
+      await deleteAdminProduct(product._id);
+      setActionAlert({
+        type: 'success',
+        message: `Product "${product.productName}" was deleted successfully!`
+      });
+      await fetchProducts();
+    } catch (err) {
+      setActionAlert({
+        type: 'error',
+        message: err.response?.data?.message || 'Failed to delete product.'
+      });
+    } finally {
+      setDeletingId(null);
+      setTimeout(() => setActionAlert(null), 4000);
+    }
   };
 
   const handleSave = async (e) => {
@@ -266,6 +324,18 @@ const AdminProductsPage = () => {
         </div>
       </div>
 
+      {actionAlert && (
+        <div
+          className={`p-3 rounded-xl text-xs font-bold border transition ${
+            actionAlert.type === 'success'
+              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+              : 'bg-red-50 text-red-700 border-red-200'
+          }`}
+        >
+          {actionAlert.message}
+        </div>
+      )}
+
       {loading ? (
         <div className="py-16">
           <Loader message="Loading products and inventory records..." />
@@ -295,11 +365,31 @@ const AdminProductsPage = () => {
                     <span className="text-[11px] font-bold text-[#C62828] uppercase tracking-wide">
                       {product.categoryId?.categoryName || 'General'}
                     </span>
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                      product.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-500'
-                    }`}>
-                      {product.isActive ? 'Active' : 'Inactive'}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        product.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-500'
+                      }`}>
+                        {product.isActive ? 'Active' : 'Inactive'}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={deletingId === product._id}
+                        onClick={() => handleDeleteProduct(product)}
+                        title="Delete entire product"
+                        className="text-gray-400 hover:text-red-600 transition p-1 hover:bg-red-50 rounded-lg cursor-pointer"
+                      >
+                        {deletingId === product._id ? (
+                          <span className="text-[10px] font-bold text-red-600">...</span>
+                        ) : (
+                          <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                            <polyline points="3 6 5 6 21 6"></polyline>
+                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                            <line x1="10" y1="11" x2="10" y2="17"></line>
+                            <line x1="14" y1="11" x2="14" y2="17"></line>
+                          </svg>
+                        )}
+                      </button>
+                    </div>
                   </div>
 
                   {/* Title & Image thumbnail */}
@@ -609,6 +699,61 @@ const AdminProductsPage = () => {
                   onChange={(e) => setNewProductData((prev) => ({ ...prev, description: e.target.value }))}
                   className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:border-[#C62828]"
                 />
+              </div>
+
+              {/* Product Image Upload & Preview */}
+              <div className="bg-gray-50/80 p-3.5 rounded-xl border border-gray-200 space-y-2">
+                <label className="text-xs font-bold text-gray-700 block">
+                  Product Image (Upload Photo or Paste URL)
+                </label>
+                
+                <div className="flex flex-col sm:flex-row items-center gap-3">
+                  {/* File Upload Input */}
+                  <div className="w-full sm:flex-1">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleImageFileChange}
+                      className="block w-full text-xs text-gray-500
+                        file:mr-3 file:py-1.5 file:px-3
+                        file:rounded-lg file:border-0
+                        file:text-xs file:font-semibold
+                        file:bg-[#C62828]/10 file:text-[#C62828]
+                        hover:file:bg-[#C62828]/20 cursor-pointer"
+                    />
+                    <div className="mt-1 text-[10px] text-gray-400">
+                      Supports JPG, PNG, WEBP (Max 5MB)
+                    </div>
+                  </div>
+
+                  {/* Image Preview Box */}
+                  <div className="w-16 h-16 rounded-xl border border-gray-200 bg-white overflow-hidden shrink-0 flex items-center justify-center">
+                    {imagePreview || newProductData.productImage ? (
+                      <img
+                        src={imagePreview || newProductData.productImage}
+                        alt="Preview"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span className="text-[10px] text-gray-400 text-center leading-tight">No Image</span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Optional Image URL Input */}
+                <div className="pt-2 border-t border-gray-200/50">
+                  <input
+                    type="text"
+                    placeholder="Or enter image URL (e.g. /images/products/sweets.jpg or https://...)"
+                    value={typeof newProductData.productImage === 'string' && !newProductData.productImage.startsWith('data:') ? newProductData.productImage : ''}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setNewProductData((prev) => ({ ...prev, productImage: val }));
+                      setImagePreview(val || null);
+                    }}
+                    className="w-full px-2.5 py-1.5 text-xs bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-[#C62828]"
+                  />
+                </div>
               </div>
 
               {/* Initial Variant Details */}
