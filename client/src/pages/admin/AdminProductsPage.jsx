@@ -4,6 +4,15 @@ import { getCategories } from '../../api/catalogApi.js';
 import Loader from '../../components/Loader.jsx';
 import EmptyState from '../../components/EmptyState.jsx';
 
+const createDefaultVariant = (weight = '250', unit = 'g') => ({
+  weight,
+  unit,
+  sellingPrice: '',
+  wholesalePrice: '',
+  stockQuantity: '50',
+  lowStockThreshold: '10'
+});
+
 const AdminProductsPage = () => {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -27,12 +36,7 @@ const AdminProductsPage = () => {
     productRange: 'regular',
     description: '',
     productImage: '',
-    weight: '250',
-    unit: 'g',
-    sellingPrice: '',
-    wholesalePrice: '',
-    stockQuantity: '50',
-    lowStockThreshold: '10'
+    variants: [createDefaultVariant('250', 'g')]
   });
 
   // Edit Modal State
@@ -115,6 +119,36 @@ const AdminProductsPage = () => {
     reader.readAsDataURL(file);
   };
 
+  const handleAddVariantRow = () => {
+    setNewProductData((prev) => {
+      const nextWeight = prev.variants.length === 1 ? '500' : prev.variants.length === 2 ? '1' : '250';
+      const nextUnit = prev.variants.length === 2 ? 'kg' : 'g';
+      return {
+        ...prev,
+        variants: [...prev.variants, createDefaultVariant(nextWeight, nextUnit)]
+      };
+    });
+  };
+
+  const handleRemoveVariantRow = (index) => {
+    setNewProductData((prev) => {
+      if (prev.variants.length <= 1) return prev;
+      return {
+        ...prev,
+        variants: prev.variants.filter((_, idx) => idx !== index)
+      };
+    });
+  };
+
+  const handleVariantFieldChange = (index, field, value) => {
+    setNewProductData((prev) => ({
+      ...prev,
+      variants: prev.variants.map((variant, idx) =>
+        idx === index ? { ...variant, [field]: value } : variant
+      )
+    }));
+  };
+
   const handleCreateProduct = async (e) => {
     e.preventDefault();
     if (!newProductData.productName || !newProductData.categoryId) {
@@ -122,16 +156,23 @@ const AdminProductsPage = () => {
       return;
     }
 
-    if (!newProductData.sellingPrice || !newProductData.wholesalePrice) {
-      setCreateFeedback({ type: 'error', message: 'Selling price and wholesale price are required.' });
-      return;
+    for (let i = 0; i < newProductData.variants.length; i += 1) {
+      const v = newProductData.variants[i];
+      if (!v.weight || Number(v.weight) <= 0 || !v.sellingPrice || Number(v.sellingPrice) <= 0 || v.wholesalePrice === '') {
+        setCreateFeedback({
+          type: 'error',
+          message: `Variant #${i + 1} must have valid weight, retail price, and wholesale price.`
+        });
+        return;
+      }
     }
 
     setCreating(true);
     setCreateFeedback(null);
 
     try {
-      const skuCode = `${newProductData.productName.slice(0, 3).toUpperCase()}-${newProductData.weight}${newProductData.unit}-${Date.now().toString().slice(-4)}`;
+      const prefix = newProductData.productName.replace(/[^a-zA-Z0-9]/g, '').slice(0, 4).toUpperCase() || 'PROD';
+      const timestamp = Date.now().toString().slice(-5);
 
       const payload = {
         categoryId: newProductData.categoryId,
@@ -139,23 +180,24 @@ const AdminProductsPage = () => {
         productRange: newProductData.productRange,
         description: newProductData.description.trim(),
         productImages: newProductData.productImage ? [newProductData.productImage] : [],
-        variants: [
-          {
-            weight: Number(newProductData.weight),
-            unit: newProductData.unit,
-            displayName: `${newProductData.productName.trim()} - ${newProductData.weight}${newProductData.unit}`,
-            sellingPrice: Number(newProductData.sellingPrice),
-            wholesalePrice: Number(newProductData.wholesalePrice),
-            sku: skuCode,
-            initialQuantity: Number(newProductData.stockQuantity) || 0,
-            lowStockThreshold: Number(newProductData.lowStockThreshold) || 10
-          }
-        ]
+        variants: newProductData.variants.map((v, idx) => ({
+          weight: Number(v.weight),
+          unit: v.unit,
+          displayName: `${newProductData.productName.trim()} - ${v.weight}${v.unit}`,
+          sellingPrice: Number(v.sellingPrice),
+          wholesalePrice: Number(v.wholesalePrice),
+          sku: `${prefix}-${v.weight}${v.unit}-${timestamp}-${idx + 1}`,
+          initialQuantity: Number(v.stockQuantity) || 0,
+          lowStockThreshold: Number(v.lowStockThreshold) || 10
+        }))
       };
 
       await createAdminProduct(payload);
 
-      setCreateFeedback({ type: 'success', message: 'Product created successfully with image, price & stock!' });
+      setCreateFeedback({
+        type: 'success',
+        message: `Product created successfully with ${payload.variants.length} variant(s)!`
+      });
       
       // Reset form
       setNewProductData({
@@ -164,12 +206,7 @@ const AdminProductsPage = () => {
         productRange: 'regular',
         description: '',
         productImage: '',
-        weight: '250',
-        unit: 'g',
-        sellingPrice: '',
-        wholesalePrice: '',
-        stockQuantity: '50',
-        lowStockThreshold: '10'
+        variants: [createDefaultVariant('250', 'g')]
       });
       setImagePreview(null);
 
@@ -756,93 +793,129 @@ const AdminProductsPage = () => {
                 </div>
               </div>
 
-              {/* Initial Variant Details */}
+              {/* Pack Sizes & Multiple Variants Section */}
               <div className="bg-gray-50/80 p-3.5 rounded-xl border border-gray-200 space-y-3">
-                <span className="text-[11px] font-bold text-[#C62828] uppercase tracking-wider block">
-                  Initial Pack Size & Pricing
-                </span>
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-[#C62828] uppercase tracking-wider">
+                    Pack Sizes, Pricing & Variants ({newProductData.variants.length})
+                  </span>
+                </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  <div>
-                    <label className="text-[11px] font-bold text-gray-700 block mb-1">Weight *</label>
-                    <input
-                      type="number"
-                      required
-                      min="1"
-                      placeholder="250"
-                      value={newProductData.weight}
-                      onChange={(e) => setNewProductData((prev) => ({ ...prev, weight: e.target.value }))}
-                      className="w-full px-2.5 py-1.5 text-xs bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-[#C62828]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="text-[11px] font-bold text-gray-700 block mb-1">Unit *</label>
-                    <select
-                      value={newProductData.unit}
-                      onChange={(e) => setNewProductData((prev) => ({ ...prev, unit: e.target.value }))}
-                      className="w-full px-2.5 py-1.5 text-xs bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-[#C62828]"
+                <div className="space-y-3">
+                  {newProductData.variants.map((variant, idx) => (
+                    <div
+                      key={idx}
+                      className="bg-white p-3 rounded-xl border border-gray-200/90 space-y-2.5 shadow-2xs"
                     >
-                      <option value="g">grams (g)</option>
-                      <option value="kg">kg</option>
-                    </select>
-                  </div>
+                      <div className="flex items-center justify-between border-b border-gray-100 pb-1.5">
+                        <span className="text-[11px] font-bold text-gray-800">
+                          Variant #{idx + 1} {variant.weight ? `(${variant.weight}${variant.unit})` : ''}
+                        </span>
+                        {newProductData.variants.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveVariantRow(idx)}
+                            className="text-[11px] font-semibold text-red-600 hover:text-red-800 cursor-pointer"
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </div>
 
-                  <div>
-                    <label className="text-[11px] font-bold text-gray-700 block mb-1">Retail (₹) *</label>
-                    <input
-                      type="number"
-                      required
-                      min="0"
-                      step="0.01"
-                      placeholder="120"
-                      value={newProductData.sellingPrice}
-                      onChange={(e) => setNewProductData((prev) => ({ ...prev, sellingPrice: e.target.value }))}
-                      className="w-full px-2.5 py-1.5 text-xs bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-[#C62828]"
-                    />
-                  </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <div>
+                          <label className="text-[11px] font-bold text-gray-700 block mb-1">Weight *</label>
+                          <input
+                            type="number"
+                            required
+                            min="1"
+                            placeholder="250"
+                            value={variant.weight}
+                            onChange={(e) => handleVariantFieldChange(idx, 'weight', e.target.value)}
+                            className="w-full px-2.5 py-1.5 text-xs bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-[#C62828]"
+                          />
+                        </div>
 
-                  <div>
-                    <label className="text-[11px] font-bold text-gray-700 block mb-1">Wholesale (₹) *</label>
-                    <input
-                      type="number"
-                      required
-                      min="0"
-                      step="0.01"
-                      placeholder="90"
-                      value={newProductData.wholesalePrice}
-                      onChange={(e) => setNewProductData((prev) => ({ ...prev, wholesalePrice: e.target.value }))}
-                      className="w-full px-2.5 py-1.5 text-xs bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-[#C62828]"
-                    />
-                  </div>
+                        <div>
+                          <label className="text-[11px] font-bold text-gray-700 block mb-1">Unit *</label>
+                          <select
+                            value={variant.unit}
+                            onChange={(e) => handleVariantFieldChange(idx, 'unit', e.target.value)}
+                            className="w-full px-2.5 py-1.5 text-xs bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-[#C62828]"
+                          >
+                            <option value="g">grams (g)</option>
+                            <option value="kg">kg</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="text-[11px] font-bold text-gray-700 block mb-1">Retail (₹) *</label>
+                          <input
+                            type="number"
+                            required
+                            min="0"
+                            step="0.01"
+                            placeholder="120"
+                            value={variant.sellingPrice}
+                            onChange={(e) => handleVariantFieldChange(idx, 'sellingPrice', e.target.value)}
+                            className="w-full px-2.5 py-1.5 text-xs bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-[#C62828]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="text-[11px] font-bold text-gray-700 block mb-1">Wholesale (₹) *</label>
+                          <input
+                            type="number"
+                            required
+                            min="0"
+                            step="0.01"
+                            placeholder="90"
+                            value={variant.wholesalePrice}
+                            onChange={(e) => handleVariantFieldChange(idx, 'wholesalePrice', e.target.value)}
+                            className="w-full px-2.5 py-1.5 text-xs bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-[#C62828]"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-gray-100">
+                        <div>
+                          <label className="text-[11px] font-bold text-gray-700 block mb-1">Initial Stock (Units) *</label>
+                          <input
+                            type="number"
+                            required
+                            min="0"
+                            placeholder="50"
+                            value={variant.stockQuantity}
+                            onChange={(e) => handleVariantFieldChange(idx, 'stockQuantity', e.target.value)}
+                            className="w-full px-2.5 py-1.5 text-xs bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-[#C62828]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="text-[11px] font-bold text-gray-700 block mb-1">Low Stock Alert Threshold</label>
+                          <input
+                            type="number"
+                            min="0"
+                            placeholder="10"
+                            value={variant.lowStockThreshold}
+                            onChange={(e) => handleVariantFieldChange(idx, 'lowStockThreshold', e.target.value)}
+                            className="w-full px-2.5 py-1.5 text-xs bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-[#C62828]"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-gray-200/60">
-                  <div>
-                    <label className="text-[11px] font-bold text-gray-700 block mb-1">Initial Stock (Units) *</label>
-                    <input
-                      type="number"
-                      required
-                      min="0"
-                      placeholder="50"
-                      value={newProductData.stockQuantity}
-                      onChange={(e) => setNewProductData((prev) => ({ ...prev, stockQuantity: e.target.value }))}
-                      className="w-full px-2.5 py-1.5 text-xs bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-[#C62828]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="text-[11px] font-bold text-gray-700 block mb-1">Low Stock Alert Threshold</label>
-                    <input
-                      type="number"
-                      min="0"
-                      placeholder="10"
-                      value={newProductData.lowStockThreshold}
-                      onChange={(e) => setNewProductData((prev) => ({ ...prev, lowStockThreshold: e.target.value }))}
-                      className="w-full px-2.5 py-1.5 text-xs bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-[#C62828]"
-                    />
-                  </div>
-                </div>
+                {/* Add Another Variant Button below pricing section */}
+                <button
+                  type="button"
+                  onClick={handleAddVariantRow}
+                  className="w-full py-2 px-3 border-2 border-dashed border-[#C62828]/40 hover:border-[#C62828] text-[#C62828] hover:bg-[#C62828]/5 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <span className="text-sm font-black">+</span>
+                  <span>Add Variant (e.g. 500g, 1kg)</span>
+                </button>
               </div>
 
               <div className="pt-3 border-t border-gray-100 flex items-center justify-end space-x-2">

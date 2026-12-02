@@ -10,7 +10,7 @@ const initialParams = {
   sort: 'newest',
   productRange: '', // '' for 'All', or 'regular', or 'diet'
   page: 1,
-  limit: 12
+  limit: 50
 };
 
 const ShopPage = () => {
@@ -179,6 +179,15 @@ const ShopPage = () => {
             <option value="priceHighLow">Price: High to Low</option>
           </select>
         </div>
+      </div>
+
+      {/* Full Hero Artboard Banner */}
+      <div className="w-full rounded-2xl overflow-hidden shadow-md border border-gray-100 bg-black">
+        <img
+          src="/images/artboard-banner.jpg"
+          alt="AUM Rameshwar Namkeen Collection"
+          className="w-full h-auto block"
+        />
       </div>
 
       {/* Product Grid Area */}

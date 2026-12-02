@@ -171,14 +171,13 @@ const AdminLayout = () => {
       {/* ===== DESKTOP FIXED SIDEBAR ===== */}
       <aside className="hidden lg:flex lg:flex-col w-64 bg-[#121214] border-r border-[#27272A] fixed top-0 left-0 h-full z-30 shadow-md">
         {/* Brand Header */}
-        <div className="px-5 py-4 border-b border-[#27272A] flex items-center justify-between">
-          <Link to="/admin" className="block">
-            <span className="text-base font-black text-[#C62828] tracking-wider leading-tight block">
-              RAMESHWAR
-            </span>
-            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block">
-              Admin Portal
-            </span>
+        <div className="px-4 py-3.5 border-b border-[#27272A] flex items-center justify-between">
+          <Link to="/admin" className="flex items-center gap-2">
+            <img
+              src="/images/rameshwar-logo.jpg"
+              alt="AUM Rameshwar"
+              className="h-10 w-auto object-contain bg-white rounded-full px-2 py-0.5"
+            />
           </Link>
           <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-[#27272A] text-gray-300 border border-gray-700">
             v1.0

@@ -44,3 +44,13 @@ export const getProductById = async (id) => {
   const response = await axiosClient.get(`/products/${id}`);
   return response.data;
 };
+
+/**
+ * Submit a customer review for a product
+ * @param {string} id - Product ID
+ * @param {Object} data - { rating, comment }
+ */
+export const submitProductReview = async (id, data) => {
+  const response = await axiosClient.post(`/products/${id}/reviews`, data);
+  return response.data;
+};

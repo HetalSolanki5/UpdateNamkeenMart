@@ -358,3 +358,57 @@ export const getProductById = async (req, res, next) => {
     next(error);
   }
 };
+
+/**
+ * @desc    Create a product review
+ * @route   POST /api/products/:id/reviews
+ * @access  Private (Logged in user)
+ */
+export const createProductReview = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { rating, comment } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid product ID' });
+    }
+
+    const numericRating = Number(rating);
+    if (!numericRating || numericRating < 1 || numericRating > 5) {
+      return res.status(400).json({ message: 'Rating must be between 1 and 5' });
+    }
+
+    if (!comment || comment.trim() === '') {
+      return res.status(400).json({ message: 'Please write a review comment' });
+    }
+
+    const product = await Product.findById(id);
+    if (!product || !product.isActive) {
+      return res.status(404).json({ message: 'Product not found' });
+    }
+
+    const newReview = await Review.create({
+      productId: product._id,
+      userId: req.user._id,
+      rating: numericRating,
+      comment: comment.trim(),
+      isApproved: true
+    });
+
+    return res.status(201).json({
+      message: 'Thank you! Your review has been submitted.',
+      review: {
+        _id: newReview._id,
+        rating: newReview.rating,
+        comment: newReview.comment,
+        createdAt: newReview.createdAt,
+        user: {
+          _id: req.user._id,
+          name: req.user.name || 'Customer'
+        }
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+};

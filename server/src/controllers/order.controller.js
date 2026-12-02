@@ -1,6 +1,8 @@
 import mongoose from 'mongoose';
 import { Order, OrderItem, Stock } from '../models/index.js';
 import { createOrderFromCart, getOrderFullDetails, initiateRazorpayOrder, verifyAndCreateOrder } from '../services/order.service.js';
+import { sendOrderConfirmationSMS } from '../utils/smsService.js';
+import { sendOrderConfirmationEmail } from '../utils/emailService.js';
 
 const STATUS_SEQUENCE = [
   'placed',
@@ -31,6 +33,10 @@ export const checkoutOrder = async (req, res, next) => {
     }
 
     const result = await createOrderFromCart(req.user, { addressId, paymentMethod });
+
+    // Send Order Confirmation SMS & Email (non-blocking)
+    sendOrderConfirmationSMS(req.user, result.order).catch(() => {});
+    sendOrderConfirmationEmail(req.user, result.order).catch(() => {});
 
     return res.status(201).json({
       message: 'Order placed successfully',
@@ -65,6 +71,8 @@ export const initiateCheckout = async (req, res, next) => {
     // COD: create the order immediately (unchanged behavior from Phase 5A)
     if (paymentMethod === 'cod') {
       const result = await createOrderFromCart(req.user, { addressId, paymentMethod });
+      sendOrderConfirmationSMS(req.user, result.order).catch(() => {});
+      sendOrderConfirmationEmail(req.user, result.order).catch(() => {});
       return res.status(201).json({
         message: 'Order placed successfully',
         ...result
@@ -119,6 +127,10 @@ export const verifyPayment = async (req, res, next) => {
       razorpay_payment_id,
       razorpay_signature
     });
+
+    // Send Order Confirmation SMS & Email (non-blocking)
+    sendOrderConfirmationSMS(req.user, result.order).catch(() => {});
+    sendOrderConfirmationEmail(req.user, result.order).catch(() => {});
 
     // Return 201 with the same shape the frontend's CheckoutPage success handler expects
     return res.status(201).json({

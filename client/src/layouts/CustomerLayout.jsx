@@ -31,10 +31,12 @@ const CustomerLayout = () => {
       <header className="sticky top-0 z-40 bg-[#C62828] text-white shadow-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           {/* Logo */}
-          <Link to="/customer" className="flex items-center space-x-2">
-            <span className="text-xl sm:text-2xl font-black tracking-wider text-white">
-              RAMESHWAR NAMKEEN
-            </span>
+          <Link to="/customer" className="flex items-center">
+            <img
+              src="/images/rameshwar-logo.jpg"
+              alt="AUM Rameshwar Namkeen"
+              className="h-10 sm:h-12 w-auto object-contain bg-white rounded-full px-2 py-0.5 shadow-xs"
+            />
           </Link>
 
           {/* Desktop Nav Links */}

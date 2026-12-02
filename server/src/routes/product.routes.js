@@ -1,5 +1,6 @@
 import express from 'express';
-import { getProducts, getProductById } from '../controllers/product.controller.js';
+import { getProducts, getProductById, createProductReview } from '../controllers/product.controller.js';
+import { protect } from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -8,5 +9,8 @@ router.get('/', getProducts);
 
 // GET /:id - Public route to fetch single product details
 router.get('/:id', getProductById);
+
+// POST /:id/reviews - Logged-in users can submit a product review
+router.post('/:id/reviews', protect, createProductReview);
 
 export default router;

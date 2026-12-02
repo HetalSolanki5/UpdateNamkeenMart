@@ -205,12 +205,14 @@ const WholesalerLayout = () => {
       {/* ===== DESKTOP FIXED SIDEBAR ===== */}
       <aside className="hidden lg:flex lg:flex-col w-64 bg-white border-r border-gray-100 fixed top-0 left-0 h-full z-30 shadow-sm">
         {/* Sidebar header: logo */}
-        <div className="px-5 py-5 border-b border-gray-100">
-          <Link to="/wholesaler" className="block">
-            <span className="text-base font-black text-[#C62828] tracking-wider leading-tight block">
-              RAMESHWAR
-            </span>
-            <span className="text-[11px] font-semibold text-gray-500 uppercase tracking-widest">
+        <div className="px-5 py-4 border-b border-gray-100">
+          <Link to="/wholesaler" className="flex flex-col items-start gap-1">
+            <img
+              src="/images/rameshwar-logo.jpg"
+              alt="AUM Rameshwar"
+              className="h-10 w-auto object-contain"
+            />
+            <span className="text-[10px] font-semibold text-gray-500 uppercase tracking-widest">
               Wholesale Portal
             </span>
           </Link>

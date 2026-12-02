@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { getProductById } from '../../api/catalogApi.js';
+import { getProductById, submitProductReview } from '../../api/catalogApi.js';
+import { useAuth } from '../../context/AuthContext.jsx';
 import { useCart } from '../../context/CartContext.jsx';
 import Loader from '../../components/Loader.jsx';
 import EmptyState from '../../components/EmptyState.jsx';
@@ -8,6 +9,7 @@ import EmptyState from '../../components/EmptyState.jsx';
 const ProductDetailPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { addItem } = useCart();
 
   const [product, setProduct] = useState(null);
@@ -16,9 +18,17 @@ const ProductDetailPage = () => {
   const [quantity, setQuantity] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [activeTab, setActiveTab] = useState('description');
   const [actionFeedback, setActionFeedback] = useState(null);
   const [addingToCart, setAddingToCart] = useState(false);
+
+  // Customer Reviews State
+  const [showReviewForm, setShowReviewForm] = useState(false);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [reviewFeedback, setReviewFeedback] = useState(null);
+  const [ratingFilter, setRatingFilter] = useState('all');
+  const [sortOrder, setSortOrder] = useState('newest');
 
   // Load product detail
   useEffect(() => {
@@ -100,6 +110,92 @@ const ProductDetailPage = () => {
       showFeedback(result.error || 'Failed to add item', 'error');
     }
   };
+
+  // Review submit handler
+  const handleReviewSubmit = async (e) => {
+    e.preventDefault();
+    if (!user) {
+      navigate(`/login?role=customer&redirect=/customer/product/${id}`);
+      return;
+    }
+
+    if (!reviewComment.trim()) {
+      setReviewFeedback({ type: 'error', message: 'Please write a short review comment.' });
+      return;
+    }
+
+    setSubmittingReview(true);
+    setReviewFeedback(null);
+
+    try {
+      const res = await submitProductReview(id, {
+        rating: reviewRating,
+        comment: reviewComment.trim()
+      });
+
+      const created = res.review;
+      if (created) {
+        setProduct((prev) => {
+          const updatedReviews = [created, ...(prev.reviews || [])];
+          const count = updatedReviews.length;
+          const avg = count > 0
+            ? Number((updatedReviews.reduce((sum, r) => sum + r.rating, 0) / count).toFixed(1))
+            : 0;
+          return {
+            ...prev,
+            reviews: updatedReviews,
+            reviewCount: count,
+            averageRating: avg
+          };
+        });
+      }
+
+      setReviewComment('');
+      setReviewRating(5);
+      setReviewFeedback({ type: 'success', message: 'Thank you! Your review has been posted.' });
+      setTimeout(() => {
+        setShowReviewForm(false);
+        setReviewFeedback(null);
+      }, 1200);
+    } catch (err) {
+      setReviewFeedback({
+        type: 'error',
+        message: err.response?.data?.message || 'Failed to submit review.'
+      });
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
+
+  const renderStars = (count) => {
+    return (
+      <div className="flex items-center gap-0.5">
+        {[1, 2, 3, 4, 5].map((star) => (
+          <svg
+            key={star}
+            className={`w-4 h-4 ${star <= count ? 'text-emerald-600 fill-emerald-600' : 'text-emerald-600/40 fill-none'}`}
+            stroke="currentColor"
+            strokeWidth="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z"
+            />
+          </svg>
+        ))}
+      </div>
+    );
+  };
+
+  const filteredReviews = (product?.reviews || [])
+    .filter((rev) => (ratingFilter === 'all' ? true : rev.rating === Number(ratingFilter)))
+    .sort((a, b) => {
+      if (sortOrder === 'highest') return b.rating - a.rating;
+      if (sortOrder === 'lowest') return a.rating - b.rating;
+      return new Date(b.createdAt) - new Date(a.createdAt);
+    });
 
   if (loading) {
     return (
@@ -219,7 +315,7 @@ const ProductDetailPage = () => {
           </div>
 
           {/* Price & Stock Status */}
-          <div className="p-4 bg-[#FFF9F9] rounded-2xl border border-gray-100 mb-6 flex items-center justify-between">
+          <div className="p-4 bg-[#FFF9F9] rounded-2xl border border-gray-100 mb-4 flex items-center justify-between">
             <div>
               <div className="flex items-center gap-2 mb-0.5">
                 <span className="text-xs text-gray-500">
@@ -264,6 +360,13 @@ const ProductDetailPage = () => {
               )}
             </div>
           </div>
+
+          {/* Product Description below price box */}
+          {product.description && (
+            <p className="text-xs sm:text-sm text-gray-600 leading-relaxed mb-5 whitespace-pre-line">
+              {product.description}
+            </p>
+          )}
 
           {/* Variant Selector */}
           <div className="mb-6">
@@ -379,70 +482,209 @@ const ProductDetailPage = () => {
         </div>
       </div>
 
-      {/* Stacked Tabs / Sections: Description, Ingredients, Nutrition, Reviews */}
+      {/* Customer Reviews Section */}
       <div className="mt-10 bg-white rounded-2xl border border-gray-100 shadow-sm p-6 sm:p-8">
-        {/* Tab Headers */}
-        <div className="flex space-x-6 border-b border-gray-100 pb-3 overflow-x-auto text-sm font-semibold">
-          {[
-            { id: 'description', label: 'Description' },
-            { id: 'ingredients', label: 'Ingredients' },
-            { id: 'nutrition', label: 'Nutritional Info' },
-            { id: 'reviews', label: `Reviews (${product.reviews?.length || 0})` }
-          ].map((tab) => (
+        {/* Header Bar */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-gray-200">
+          <div>
+            <h2 className="text-lg sm:text-xl font-bold text-gray-900">Customer Reviews</h2>
+            <div className="flex items-center gap-2.5 mt-1">
+              <span className="text-base font-black text-gray-900">
+                {product.averageRating ? Number(product.averageRating).toFixed(1) : '0.0'}
+              </span>
+              <span className="text-xs text-gray-500">
+                {product.reviewCount || 0} {product.reviewCount === 1 ? 'review' : 'reviews'}
+              </span>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[11px] font-bold">
+                <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+                  <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                </svg>
+                Verified
+              </span>
+            </div>
+          </div>
+
+          {/* Write a review + Filter & Sort Controls */}
+          <div className="flex items-center gap-2 flex-wrap">
             <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`pb-2 whitespace-nowrap transition-colors cursor-pointer ${
-                activeTab === tab.id
-                  ? 'text-[#C62828] border-b-2 border-[#C62828]'
-                  : 'text-gray-500 hover:text-gray-900'
-              }`}
+              type="button"
+              onClick={() => {
+                if (!user) {
+                  navigate(`/login?role=customer&redirect=/customer/product/${id}`);
+                  return;
+                }
+                setShowReviewForm((prev) => !prev);
+                setReviewFeedback(null);
+              }}
+              className="px-6 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-bold rounded-lg transition shadow-2xs cursor-pointer"
             >
-              {tab.label}
+              {showReviewForm ? 'Close' : 'Write a review'}
             </button>
-          ))}
+
+            {/* Filter by star rating */}
+            <select
+              aria-label="Filter reviews by rating"
+              value={ratingFilter}
+              onChange={(e) => setRatingFilter(e.target.value)}
+              className="px-2.5 py-2 border border-gray-300 rounded-lg text-xs text-gray-700 bg-white focus:outline-none focus:border-emerald-700 cursor-pointer"
+            >
+              <option value="all">All Stars</option>
+              <option value="5">5 ★</option>
+              <option value="4">4 ★</option>
+              <option value="3">3 ★</option>
+              <option value="2">2 ★</option>
+              <option value="1">1 ★</option>
+            </select>
+
+            {/* Sort order */}
+            <select
+              aria-label="Sort reviews"
+              value={sortOrder}
+              onChange={(e) => setSortOrder(e.target.value)}
+              className="px-2.5 py-2 border border-gray-300 rounded-lg text-xs text-gray-700 bg-white focus:outline-none focus:border-emerald-700 cursor-pointer"
+            >
+              <option value="newest">Newest</option>
+              <option value="highest">Highest</option>
+              <option value="lowest">Lowest</option>
+            </select>
+          </div>
         </div>
 
-        {/* Tab Content */}
-        <div className="py-6 text-sm text-gray-700 leading-relaxed">
-          {activeTab === 'description' && (
-            <div>
-              <p>{product.description || 'No description provided for this product.'}</p>
-            </div>
-          )}
+        {/* Inline Write a Review Form */}
+        {showReviewForm && (
+          <form
+            onSubmit={handleReviewSubmit}
+            className="mt-6 p-5 bg-gray-50 rounded-xl border border-gray-200 space-y-4"
+          >
+            <h3 className="text-sm font-bold text-gray-900">Share your experience with {product.productName}</h3>
 
-          {activeTab === 'ingredients' && (
-            <div>
-              <p>{product.ingredients || 'Ingredients details not specified.'}</p>
-            </div>
-          )}
+            {reviewFeedback && (
+              <div
+                className={`p-3 rounded-lg text-xs font-semibold border ${
+                  reviewFeedback.type === 'success'
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    : 'bg-red-50 text-red-700 border-red-200'
+                }`}
+              >
+                {reviewFeedback.message}
+              </div>
+            )}
 
-          {activeTab === 'nutrition' && (
             <div>
-              <p>{product.nutritionalInformation || 'Nutritional information will be updated soon.'}</p>
+              <label className="block text-xs font-bold text-gray-700 mb-1.5">Your Rating</label>
+              <div className="flex items-center gap-1.5">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    type="button"
+                    onClick={() => setReviewRating(star)}
+                    className="p-0.5 cursor-pointer focus:outline-none"
+                    title={`${star} star${star > 1 ? 's' : ''}`}
+                  >
+                    <svg
+                      className={`w-6 h-6 transition ${
+                        star <= reviewRating
+                          ? 'text-emerald-600 fill-emerald-600'
+                          : 'text-gray-300 fill-none hover:text-emerald-500'
+                      }`}
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z"
+                      />
+                    </svg>
+                  </button>
+                ))}
+                <span className="ml-2 text-xs font-semibold text-gray-600">
+                  {reviewRating} / 5
+                </span>
+              </div>
             </div>
-          )}
 
-          {activeTab === 'reviews' && (
-            <div className="space-y-4">
-              {product.reviews && product.reviews.length > 0 ? (
-                product.reviews.map((rev) => (
-                  <div key={rev._id} className="p-4 bg-gray-50 rounded-xl border border-gray-100">
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="font-bold text-gray-800">
-                        {rev.user?.name || 'Customer'}
-                      </span>
-                      <span className="text-amber-500 font-bold">★ {rev.rating}</span>
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1">Review Comment *</label>
+              <textarea
+                rows="3"
+                required
+                placeholder="How was the taste, crunchiness, and packaging?"
+                value={reviewComment}
+                onChange={(e) => setReviewComment(e.target.value)}
+                className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-gray-300 rounded-lg focus:outline-none focus:border-emerald-700"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowReviewForm(false)}
+                className="px-4 py-2 text-xs font-semibold text-gray-600 hover:text-gray-900 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submittingReview}
+                className="px-5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-lg transition disabled:opacity-50 cursor-pointer"
+              >
+                {submittingReview ? 'Submitting...' : 'Submit Review'}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* Reviews List */}
+        <div className="divide-y divide-gray-200">
+          {filteredReviews.length > 0 ? (
+            filteredReviews.map((rev) => {
+              const reviewerName = rev.user?.name || 'Customer';
+              const initial = reviewerName.charAt(0).toUpperCase();
+              const formattedDate = rev.createdAt
+                ? new Date(rev.createdAt).toLocaleDateString('en-US', {
+                    month: '2-digit',
+                    day: '2-digit',
+                    year: 'numeric'
+                  })
+                : '';
+
+              return (
+                <div key={rev._id} className="py-6 space-y-3">
+                  {/* Stars */}
+                  {renderStars(rev.rating)}
+
+                  {/* Reviewer Avatar, Name, Verified Pill, Date */}
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-full bg-gray-100 text-gray-800 font-bold text-sm flex items-center justify-center shrink-0">
+                      {initial}
                     </div>
-                    <p className="text-gray-600 text-xs sm:text-sm mt-1">{rev.comment}</p>
-                    <span className="text-[11px] text-gray-400 block mt-2">
-                      {new Date(rev.createdAt).toLocaleDateString()}
-                    </span>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-bold text-gray-900">{reviewerName}</span>
+                        <span className="px-2 py-0.5 text-[10px] font-semibold text-gray-600 border border-gray-300 rounded-full">
+                          Verified
+                        </span>
+                      </div>
+                      {formattedDate && (
+                        <span className="text-xs text-gray-400 block">{formattedDate}</span>
+                      )}
+                    </div>
                   </div>
-                ))
-              ) : (
-                <EmptyState message="No reviews yet for this product." />
-              )}
+
+                  {/* Comment */}
+                  <p className="text-sm text-gray-800 leading-relaxed whitespace-pre-line">
+                    {rev.comment}
+                  </p>
+                </div>
+              );
+            })
+          ) : (
+            <div className="py-8 text-center text-sm text-gray-500">
+              {product.reviews?.length > 0
+                ? 'No reviews match the selected star rating.'
+                : 'No reviews yet. Be the first to write a review!'}
             </div>
           )}
         </div>
