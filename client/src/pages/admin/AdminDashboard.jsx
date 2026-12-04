@@ -10,6 +10,7 @@ import useDocumentTitle from '../../hooks/useDocumentTitle.js';
 import StatCard from '../../components/admin/StatCard.jsx';
 import BarChartCard from '../../components/admin/BarChartCard.jsx';
 import StatusBreakdownList from '../../components/admin/StatusBreakdownList.jsx';
+import RecentOrderActivityPanel from '../../components/admin/RecentOrderActivityPanel.jsx';
 
 /**
  * Time-based greeting matching WholesalerDashboard pattern:
@@ -253,8 +254,9 @@ const AdminDashboard = () => {
       </div>
 
       {/* =========================================================================
-          4. EXISTING DATA TABLES (Restyled to Rounded Cards with Subtle Shadow)
+          4. RECENT ORDER ACTIVITY (Date-Range Rundown) & EXISTING DATA TABLES
          ========================================================================= */}
+      <RecentOrderActivityPanel />
 
       {/* Grid: Recent Customer Orders & Recent Wholesale Orders */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

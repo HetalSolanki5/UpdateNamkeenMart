@@ -1,159 +1,127 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 /**
  * WholesaleProductCard
- * Displays a product with all its variants, each showing wholesalePrice, retailPrice,
- * minOrderQty (MOQ), stockStatus, a quantity input, and an "Add to Wholesale Cart" button.
- *
- * @param {Object} product    - { _id, productName, category, productImages, variants: [...] }
- * @param {Function} onAddToCart - (variantData, quantity) => void
+ * Clean card matching Customer Shop's ProductCard layout, showing wholesale pricing.
  */
 const WholesaleProductCard = ({ product, onAddToCart }) => {
-  // Track per-variant quantity inputs (keyed by variant _id)
-  const [quantities, setQuantities] = useState(() => {
-    const init = {};
-    (product.variants || []).forEach((v) => {
-      init[v._id] = v.minOrderQty || 1;
-    });
-    return init;
-  });
+  const navigate = useNavigate();
+  const [adding, setAdding] = useState(false);
+  const [feedback, setFeedback] = useState(null);
 
-  // Per-variant success flash state
-  const [flashVariant, setFlashVariant] = useState(null);
+  const variants = product.variants || [];
+  const defaultVariant =
+    variants.find((v) => v.stockStatus !== 'out_of_stock') || variants[0] || null;
+  const isAllOutOfStock =
+    variants.length === 0 || variants.every((v) => v.stockStatus === 'out_of_stock');
 
-  const handleQtyChange = (variantId, value, minOrderQty) => {
-    const parsed = parseInt(value, 10);
-    if (!isNaN(parsed) && parsed >= 1) {
-      setQuantities((prev) => ({ ...prev, [variantId]: parsed }));
-    }
-  };
+  const prices = variants
+    .map((v) => v.wholesalePrice ?? v.sellingPrice)
+    .filter((p) => typeof p === 'number');
+  const lowestPrice = prices.length > 0 ? Math.min(...prices) : null;
 
-  const handleAddToCart = (variant) => {
-    const qty = quantities[variant._id] || variant.minOrderQty || 1;
-    onAddToCart(variant, product.productName, qty);
-
-    // Show a brief "Added!" flash on the button
-    setFlashVariant(variant._id);
-    setTimeout(() => setFlashVariant(null), 1500);
-  };
-
-  // Use first image or a placeholder
-  const imageUrl =
+  const imageSrc =
     product.productImages?.[0] ||
-    'https://placehold.co/400x300/FDECEC/C62828?text=No+Image';
+    'https://placehold.co/400x400/FDECEC/C62828?text=No+Image';
 
-  const categoryName =
-    typeof product.category === 'object'
-      ? product.category?.name
-      : product.category || '';
+  const handleCardClick = () => {
+    navigate(`/wholesaler/products/${product._id}`);
+  };
+
+  const handleQuickAdd = (e) => {
+    e.stopPropagation();
+    if (isAllOutOfStock || !defaultVariant) return;
+
+    setAdding(true);
+    onAddToCart(defaultVariant, product.productName, defaultVariant.minOrderQty || 1);
+    setAdding(false);
+
+    setFeedback('Added!');
+    setTimeout(() => setFeedback(null), 1500);
+  };
 
   return (
-    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden flex flex-col hover:shadow-md transition-shadow duration-200">
-      {/* Product Image */}
-      <div className="relative h-44 bg-[#FFF9F9] overflow-hidden">
+    <div
+      onClick={handleCardClick}
+      className="group relative bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition cursor-pointer flex flex-col overflow-hidden"
+    >
+      {/* Square Product Image */}
+      <div className="relative w-full aspect-square bg-[#FFF9F9] flex items-center justify-center overflow-hidden">
         <img
-          src={imageUrl}
+          src={imageSrc}
           alt={product.productName}
-          className="w-full h-full object-cover"
+          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
           onError={(e) => {
-            e.target.src = 'https://placehold.co/400x300/FDECEC/C62828?text=No+Image';
+            e.target.src = 'https://placehold.co/400x400/FDECEC/C62828?text=No+Image';
           }}
         />
-        {/* Category Badge */}
-        {categoryName && (
-          <span className="absolute top-2 left-2 px-2 py-0.5 bg-white/90 text-[#C62828] text-[10px] font-bold rounded-full border border-[#C62828]/20 uppercase tracking-wide">
-            {categoryName}
-          </span>
+
+        {/* Diet Badge */}
+        {product?.productRange === 'diet' && (
+          <div className="absolute top-2.5 right-2.5 px-2.5 py-1 bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] sm:text-[11px] font-black uppercase tracking-wider rounded-lg shadow-xs z-10 flex items-center gap-1">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+            <span>Diet</span>
+          </div>
+        )}
+
+        {/* Out of Stock Badge */}
+        {isAllOutOfStock && (
+          <div className="absolute bottom-2 left-2 px-2 py-0.5 bg-red-600/90 text-white text-[10px] sm:text-[11px] font-bold rounded-md">
+            Out of Stock
+          </div>
         )}
       </div>
 
-      {/* Product Info */}
-      <div className="p-4 flex flex-col flex-1">
-        <h3 className="text-sm font-black text-gray-900 mb-3 leading-tight">
+      {/* Content */}
+      <div className="p-3.5 sm:p-4 flex flex-col flex-1">
+        {/* Product Name */}
+        <h3 className="font-semibold text-gray-800 text-sm sm:text-base line-clamp-1 group-hover:text-[#C62828] transition-colors mb-1">
           {product.productName}
         </h3>
 
-        {/* Variants */}
-        <div className="space-y-4 flex-1">
-          {(product.variants || []).map((variant) => {
-            const qty = quantities[variant._id] || variant.minOrderQty || 1;
-            const isBelowMoq = qty < (variant.minOrderQty || 1);
-            const isOutOfStock = variant.stockStatus === 'out_of_stock';
-            const isAdded = flashVariant === variant._id;
+        {/* Price & Add Button Row */}
+        <div className="mt-auto pt-2 flex items-center justify-between gap-2">
+          <div>
+            <span className="text-sm sm:text-base font-black text-[#C62828] block">
+              {lowestPrice !== null ? `From ₹${lowestPrice}` : 'Unavailable'}
+            </span>
+            {defaultVariant && (
+              <span className="text-[11px] text-gray-400 block -mt-0.5">
+                {defaultVariant.weight}{defaultVariant.unit} • Wholesale
+              </span>
+            )}
+          </div>
 
-            return (
-              <div
-                key={variant._id}
-                className="border border-gray-100 rounded-xl p-3 bg-gray-50/50"
-              >
-                {/* Variant header: display name + stock badge */}
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-gray-800">
-                    {variant.displayName}
-                  </span>
-                  <span
-                    className={`text-[10px] font-bold px-1.5 py-0.5 rounded uppercase ${
-                      isOutOfStock
-                        ? 'bg-red-100 text-red-600'
-                        : 'bg-emerald-50 text-emerald-700'
-                    }`}
-                  >
-                    {isOutOfStock ? 'Out of Stock' : 'In Stock'}
-                  </span>
-                </div>
+          <div className="relative">
+            <button
+              onClick={handleQuickAdd}
+              disabled={isAllOutOfStock || adding}
+              type="button"
+              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all shadow-xs flex items-center gap-1 ${
+                isAllOutOfStock
+                  ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                  : 'bg-[#C62828] hover:bg-[#8E1B1B] text-white active:scale-95'
+              }`}
+            >
+              {isAllOutOfStock ? (
+                'Out'
+              ) : (
+                <>
+                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 4v16m8-8H4" />
+                  </svg>
+                  <span>Add</span>
+                </>
+              )}
+            </button>
 
-                {/* Prices */}
-                <div className="flex items-baseline gap-2 mb-1.5">
-                  <span className="text-sm font-black text-[#C62828]">
-                    ₹{variant.wholesalePrice}
-                  </span>
-                  <span className="text-[11px] text-gray-400 line-through">
-                    ₹{variant.retailPrice}
-                  </span>
-                  <span className="text-[10px] text-gray-500">(retail)</span>
-                </div>
-
-                {/* MOQ label */}
-                <p className="text-[10px] text-gray-500 mb-2">
-                  MOQ: <span className="font-semibold text-gray-700">{variant.minOrderQty} units</span>
-                </p>
-
-                {/* Quantity input + Add button */}
-                <div className="flex items-center gap-2">
-                  <input
-                    type="number"
-                    min={1}
-                    value={qty}
-                    onChange={(e) =>
-                      handleQtyChange(variant._id, e.target.value, variant.minOrderQty)
-                    }
-                    disabled={isOutOfStock}
-                    className="w-20 border border-gray-200 rounded-lg px-2 py-1.5 text-xs text-center focus:outline-none focus:border-[#C62828] disabled:opacity-50 disabled:cursor-not-allowed"
-                  />
-                  <button
-                    onClick={() => handleAddToCart(variant)}
-                    disabled={isOutOfStock || isBelowMoq}
-                    className={`flex-1 py-1.5 px-2 text-[11px] font-bold rounded-lg transition text-center ${
-                      isAdded
-                        ? 'bg-emerald-600 text-white'
-                        : isOutOfStock || isBelowMoq
-                        ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                        : 'bg-[#C62828] hover:bg-[#8E1B1B] text-white'
-                    }`}
-                  >
-                    {isAdded ? '✓ Added!' : isOutOfStock ? 'Out of Stock' : 'Add to Cart'}
-                  </button>
-                </div>
-
-                {/* MOQ warning — shown when qty < minOrderQty */}
-                {isBelowMoq && !isOutOfStock && (
-                  <p className="text-[10px] text-amber-600 font-medium mt-1.5">
-                    ⚠ Minimum order is {variant.minOrderQty} units
-                  </p>
-                )}
+            {feedback && (
+              <div className="absolute -top-7 right-0 px-2 py-0.5 rounded text-[11px] font-semibold whitespace-nowrap shadow-md z-10 bg-emerald-600 text-white">
+                {feedback}
               </div>
-            );
-          })}
+            )}
+          </div>
         </div>
       </div>
     </div>

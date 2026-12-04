@@ -204,9 +204,9 @@ const AdminOrdersPage = () => {
           </div>
         </div>
 
-        {/* Date Range Filters */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-gray-100">
-          <div>
+        {/* Date Range Filters + Daily Bar Chart (Mon - Sun) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-3 border-t border-gray-100 items-end">
+          <div className="lg:col-span-3">
             <label className="block text-[11px] font-semibold text-gray-500 mb-1">From Date</label>
             <input
               type="date"
@@ -218,7 +218,7 @@ const AdminOrdersPage = () => {
               className="w-full text-xs px-3 py-1.5 border border-gray-200 rounded-lg focus:outline-hidden focus:border-[#C62828] bg-white"
             />
           </div>
-          <div>
+          <div className="lg:col-span-3">
             <label className="block text-[11px] font-semibold text-gray-500 mb-1">To Date</label>
             <input
               type="date"
@@ -229,6 +229,64 @@ const AdminOrdersPage = () => {
               }}
               className="w-full text-xs px-3 py-1.5 border border-gray-200 rounded-lg focus:outline-hidden focus:border-[#C62828] bg-white"
             />
+          </div>
+
+          {/* Daily Customer Orders Bar Chart (Mon - Sun) */}
+          <div className="lg:col-span-6 bg-[#FFF9F9] border border-gray-100 rounded-xl px-4 py-2.5">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-gray-600">
+                Daily Customer Orders (Mon – Sun)
+              </span>
+              <span className="text-[10px] text-gray-400">
+                {orders.length} orders shown
+              </span>
+            </div>
+            {(() => {
+              const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+              const counts = [0, 0, 0, 0, 0, 0, 0];
+              const totals = [0, 0, 0, 0, 0, 0, 0];
+
+              orders.forEach((o) => {
+                if (!o.createdAt) return;
+                const jsDay = new Date(o.createdAt).getDay(); // 0=Sun..6=Sat
+                const idx = jsDay === 0 ? 6 : jsDay - 1; // 0=Mon..6=Sun
+                counts[idx] += 1;
+                totals[idx] += Number(o.totalAmount) || 0;
+              });
+
+              const maxCount = Math.max(...counts, 1);
+
+              return (
+                <div className="grid grid-cols-7 gap-2 items-end h-16">
+                  {days.map((day, idx) => {
+                    const count = counts[idx];
+                    const heightPct = count > 0 ? Math.max(18, Math.round((count / maxCount) * 100)) : 6;
+                    return (
+                      <div
+                        key={day}
+                        title={`${day}: ${count} order(s) — ₹${totals[idx].toLocaleString('en-IN')}`}
+                        className="flex flex-col items-center justify-end h-full gap-1"
+                      >
+                        <span className="text-[9px] font-bold text-gray-600 leading-none">
+                          {count > 0 ? count : ''}
+                        </span>
+                        <div className="w-full max-w-[22px] bg-gray-200/70 rounded-t-md h-10 flex items-end overflow-hidden">
+                          <div
+                            style={{ height: `${heightPct}%` }}
+                            className={`w-full rounded-t-md transition-all ${
+                              count > 0 ? 'bg-[#C62828]' : 'bg-gray-300/60'
+                            }`}
+                          />
+                        </div>
+                        <span className="text-[10px] font-semibold text-gray-500 leading-none">
+                          {day}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </div>
         </div>
       </div>
@@ -322,6 +380,17 @@ const AdminOrdersPage = () => {
                   );
                 })}
               </tbody>
+              <tfoot>
+                <tr className="bg-[#FFF9F9] border-t-2 border-gray-200 text-xs font-black text-gray-900">
+                  <td colSpan={4} className="py-3.5 px-4 uppercase tracking-wide text-gray-700">
+                    Overall Total ({orders.length} {orders.length === 1 ? 'order' : 'orders'})
+                  </td>
+                  <td className="py-3.5 px-4 text-sm text-[#C62828]">
+                    ₹{orders.reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0).toLocaleString('en-IN')}
+                  </td>
+                  <td colSpan={4} className="py-3.5 px-4" />
+                </tr>
+              </tfoot>
             </table>
           </div>
 

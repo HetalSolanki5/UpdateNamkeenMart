@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext.jsx';
 import { useWholesaleCart } from '../../context/WholesaleCartContext.jsx';
 import { placeWholesaleOrder } from '../../api/wholesaleApi.js';
+import axiosClient from '../../api/axiosClient.js';
 import EmptyState from '../../components/EmptyState.jsx';
 
 const PAYMENT_METHODS = [
@@ -13,6 +15,7 @@ const PAYMENT_METHODS = [
 
 const WholesaleCartPage = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { items, subtotal, updateQuantity, removeItem, clearCart } = useWholesaleCart();
 
   const [paymentMethod, setPaymentMethod] = useState('upi');
@@ -42,22 +45,71 @@ const WholesaleCartPage = () => {
     }));
 
     try {
-      const result = await placeWholesaleOrder(orderItems, paymentMethod);
-      // Success: clear the frontend cart and go to the new order's detail page
-      clearCart();
-      const newOrderId = result?.order?._id;
-      if (newOrderId) {
-        navigate(`/wholesaler/orders/${newOrderId}`);
-      } else {
-        navigate('/wholesaler/orders');
+      if (paymentMethod === 'cod') {
+        const result = await placeWholesaleOrder(orderItems, paymentMethod);
+        clearCart();
+        const newOrderId = result?.order?._id;
+        navigate(newOrderId ? `/wholesaler/orders/${newOrderId}` : '/wholesaler/orders');
+        return;
       }
+
+      // Online payment via Razorpay
+      const initRes = await axiosClient.post('/wholesale/orders/initiate', { items: orderItems });
+      const { razorpayOrderId, amount, currency, keyId } = initRes.data;
+
+      if (!window.Razorpay) {
+        setOrderError('Razorpay SDK not loaded. Please refresh and try again.');
+        setPlacing(false);
+        return;
+      }
+
+      const options = {
+        key: keyId,
+        amount,
+        currency,
+        name: 'AUM Rameshwar Namkeen',
+        description: 'Wholesale Bulk Order Payment',
+        order_id: razorpayOrderId,
+        prefill: {
+          name: user?.businessName || user?.name || '',
+          email: user?.email || '',
+          contact: user?.phone || ''
+        },
+        theme: { color: '#C62828' },
+        handler: async (response) => {
+          try {
+            const verifyRes = await axiosClient.post('/wholesale/orders/verify', {
+              items: orderItems,
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature
+            });
+            clearCart();
+            const newOrderId = verifyRes.data?.order?._id;
+            navigate(newOrderId ? `/wholesaler/orders/${newOrderId}` : '/wholesaler/orders');
+          } catch (verifyErr) {
+            setOrderError(verifyErr.response?.data?.message || 'Payment verification failed.');
+            setPlacing(false);
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            setPlacing(false);
+          }
+        }
+      };
+
+      const rzp = new window.Razorpay(options);
+      rzp.on('payment.failed', (resp) => {
+        setOrderError(resp.error?.description || 'Payment failed. Please try again.');
+        setPlacing(false);
+      });
+      rzp.open();
     } catch (err) {
-      // Keep cart intact on error — wholesaler can fix quantities and retry
       setOrderError(
         err.response?.data?.message ||
-          'Failed to place order. Please check quantities and try again.'
+          'Failed to initiate order. Please check quantities and try again.'
       );
-    } finally {
       setPlacing(false);
     }
   };

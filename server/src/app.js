@@ -12,6 +12,7 @@ import addressRoutes from './routes/address.routes.js';
 import orderRoutes from './routes/order.routes.js';
 import invoiceRoutes from './routes/invoice.routes.js';
 import adminRoutes from './routes/admin.routes.js';
+import wholesaleRoutes from './routes/wholesale.routes.js';
 
 const app = express();
 
@@ -32,6 +33,7 @@ app.use('/api/users/addresses', addressRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/invoices', invoiceRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/wholesale', wholesaleRoutes);
 
 // Health check route
 app.get('/api/health', (req, res) => {

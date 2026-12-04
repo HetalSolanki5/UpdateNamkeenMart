@@ -412,3 +412,81 @@ export const createProductReview = async (req, res, next) => {
     next(error);
   }
 };
+
+/**
+ * @desc    Get active products with wholesalePrice for approved wholesalers
+ * @route   GET /api/wholesale/products
+ * @access  Private (Wholesaler only)
+ */
+export const getWholesaleProducts = async (req, res, next) => {
+  try {
+    const { search, category, page = 1, limit = 50 } = req.query;
+    const filter = { isActive: true };
+
+    if (category && mongoose.Types.ObjectId.isValid(category)) {
+      filter.categoryId = category;
+    }
+
+    if (search && search.trim() !== '') {
+      filter.productName = { $regex: search.trim(), $options: 'i' };
+    }
+
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.max(1, parseInt(limit, 10) || 50);
+    const skip = (pageNum - 1) * limitNum;
+
+    const [products, totalResults] = await Promise.all([
+      Product.find(filter)
+        .populate('categoryId', '_id categoryName')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limitNum)
+        .lean(),
+      Product.countDocuments(filter)
+    ]);
+
+    const productIds = products.map((p) => p._id);
+    const variants = await Variant.find({ productId: { $in: productIds }, isActive: true }).lean();
+    const variantIds = variants.map((v) => v._id);
+    const stocks = await Stock.find({ variantId: { $in: variantIds } }).lean();
+
+    const stockMap = new Map(stocks.map((s) => [s.variantId.toString(), s]));
+    const variantMap = new Map();
+    for (const v of variants) {
+      const pid = v.productId.toString();
+      if (!variantMap.has(pid)) variantMap.set(pid, []);
+      const stockDoc = stockMap.get(v._id.toString());
+      variantMap.get(pid).push({
+        _id: v._id,
+        weight: v.weight,
+        unit: v.unit,
+        displayName: v.displayName,
+        sellingPrice: v.sellingPrice,
+        wholesalePrice: v.wholesalePrice,
+        sku: v.sku,
+        stockStatus: computeStockStatus(stockDoc)
+      });
+    }
+
+    const formatted = products
+      .map((p) => ({
+        _id: p._id,
+        productName: p.productName,
+        productRange: p.productRange || 'regular',
+        description: p.description,
+        productImages: p.productImages,
+        category: p.categoryId ? { _id: p.categoryId._id, categoryName: p.categoryId.categoryName } : null,
+        variants: variantMap.get(p._id.toString()) || []
+      }))
+      .filter((p) => p.variants.length > 0);
+
+    return res.status(200).json({
+      products: formatted,
+      page: pageNum,
+      totalPages: Math.ceil(totalResults / limitNum) || 1,
+      totalResults
+    });
+  } catch (error) {
+    next(error);
+  }
+};

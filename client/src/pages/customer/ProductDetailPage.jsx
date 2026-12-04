@@ -224,7 +224,7 @@ const ProductDetailPage = () => {
     <div className="max-w-5xl mx-auto py-8 space-y-6">
       {/* Breadcrumb */}
       <nav className="text-xs text-gray-500 flex items-center space-x-2">
-        <Link to="/customer" className="hover:text-[#C62828]">Home</Link>
+        <Link to="/customer" className="hover:text-[#C62828]">My Account</Link>
         <span>/</span>
         <Link to="/customer/shop" className="hover:text-[#C62828]">Shop</Link>
         <span>/</span>

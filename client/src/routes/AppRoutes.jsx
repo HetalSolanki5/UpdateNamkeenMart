@@ -26,6 +26,7 @@ import AddressesPage from '../pages/customer/AddressesPage.jsx';
 import WholesalerLayout from '../layouts/WholesalerLayout.jsx';
 import WholesalerDashboard from '../pages/wholesaler/WholesalerDashboard.jsx';
 import WholesaleProductsPage from '../pages/wholesaler/WholesaleProductsPage.jsx';
+import WholesaleProductDetailPage from '../pages/wholesaler/WholesaleProductDetailPage.jsx';
 import WholesaleCartPage from '../pages/wholesaler/WholesaleCartPage.jsx';
 import WholesaleOrdersPage from '../pages/wholesaler/WholesaleOrdersPage.jsx';
 import WholesaleOrderDetailPage from '../pages/wholesaler/WholesaleOrderDetailPage.jsx';
@@ -149,6 +150,7 @@ const AppRoutes = () => {
       >
         <Route index element={<WholesalerDashboard />} />
         <Route path="products" element={<WholesaleProductsPage />} />
+        <Route path="products/:id" element={<WholesaleProductDetailPage />} />
         <Route path="cart" element={<WholesaleCartPage />} />
         <Route path="orders" element={<WholesaleOrdersPage />} />
         <Route path="orders/:id" element={<WholesaleOrderDetailPage />} />

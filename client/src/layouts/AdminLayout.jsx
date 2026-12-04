@@ -176,7 +176,8 @@ const AdminLayout = () => {
             <img
               src="/images/rameshwar-logo.jpg"
               alt="AUM Rameshwar"
-              className="h-10 w-auto object-contain bg-white rounded-full px-2 py-0.5"
+              style={{ clipPath: 'ellipse(49% 49% at 50% 50%)' }}
+              className="h-10 w-auto object-contain"
             />
           </Link>
           <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-[#27272A] text-gray-300 border border-gray-700">

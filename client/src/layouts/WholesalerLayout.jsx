@@ -210,6 +210,7 @@ const WholesalerLayout = () => {
             <img
               src="/images/rameshwar-logo.jpg"
               alt="AUM Rameshwar"
+              style={{ clipPath: 'ellipse(49% 49% at 50% 50%)' }}
               className="h-10 w-auto object-contain"
             />
             <span className="text-[10px] font-semibold text-gray-500 uppercase tracking-widest">

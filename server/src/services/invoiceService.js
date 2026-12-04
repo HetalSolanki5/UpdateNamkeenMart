@@ -6,85 +6,85 @@ import puppeteer from 'puppeteer';
 
 // Create Invoice
 export const createInvoice = async (orderId, userId) => {
-    const order = await Order.findById(orderId);
+  const order = await Order.findById(orderId);
 
-    if (!order) {
-        throw new Error('Order not found');
-    }
+  if (!order) {
+    throw new Error('Order not found');
+  }
 
-    const user = await User.findById(userId);
+  const user = await User.findById(userId);
 
-    if (!user) {
-        throw new Error('User not found');
-    }
+  if (!user) {
+    throw new Error('User not found');
+  }
 
-    // Check existing invoice
-    const existingInvoice = await Invoice.findOne({ orderId });
+  // Check existing invoice
+  const existingInvoice = await Invoice.findOne({ orderId });
 
-    if (existingInvoice) {
-        return existingInvoice;
-    }
+  if (existingInvoice) {
+    return existingInvoice;
+  }
 
-    const invoiceNumber = `INV-${Date.now()}`;
+  const invoiceNumber = `INV-${Date.now()}`;
 
-    const invoice = await Invoice.create({
-        invoiceNumber,
-        orderId,
-        userId,
-        totalAmount: order.totalAmount,
-        invoiceDate: new Date()
-    });
+  const invoice = await Invoice.create({
+    invoiceNumber,
+    orderId,
+    userId,
+    totalAmount: order.totalAmount,
+    invoiceDate: new Date()
+  });
 
-    return invoice;
+  return invoice;
 };
 
 
 // Get All Invoices
 export const getAllInvoices = async () => {
-    return await Invoice.find()
-        .populate('orderId')
-        .populate('userId', 'name email phone')
-        .sort({ createdAt: -1 });
+  return await Invoice.find()
+    .populate('orderId')
+    .populate('userId', 'name email phone')
+    .sort({ createdAt: -1 });
 };
 
 
 // Get Invoice By ID
 export const getInvoiceById = async (invoiceId) => {
-    const invoice = await Invoice.findById(invoiceId)
-        .populate('orderId')
-        .populate('userId', 'name email phone');
+  const invoice = await Invoice.findById(invoiceId)
+    .populate('orderId')
+    .populate('userId', 'name email phone');
 
-    if (!invoice) {
-        throw new Error('Invoice not found');
-    }
+  if (!invoice) {
+    throw new Error('Invoice not found');
+  }
 
-    return invoice;
+  return invoice;
 };
 
 
 // Get Invoice By Order ID
 export const getInvoiceByOrderId = async (orderId) => {
-    const invoice = await Invoice.findOne({ orderId })
-        .populate('orderId')
-        .populate('userId', 'name email phone');
+  const invoice = await Invoice.findOne({ orderId })
+    .populate('orderId')
+    .populate('userId', 'name email phone');
 
-    if (!invoice) {
-        throw new Error('Invoice not found');
-    }
+  if (!invoice) {
+    throw new Error('Invoice not found');
+  }
 
-    return invoice;
+  return invoice;
 };
 
 
 // Generate Invoice PDF
 export const generatePdf = async (invoiceId) => {
-    const invoice = await getInvoiceById(invoiceId);
+  const invoice = await getInvoiceById(invoiceId);
 
-    const user = invoice.userId;
+  const user = invoice.userId;
 
-    const order = invoice.orderId;
+  const order = invoice.orderId;
 
-    const html = `
+  const html = `
     <!DOCTYPE html>
     <html>
     <head>
@@ -152,53 +152,53 @@ export const generatePdf = async (invoiceId) => {
     </html>
   `;
 
-    const browser = await puppeteer.launch({
-        headless: true
+  const browser = await puppeteer.launch({
+    headless: true
+  });
+
+  try {
+    const page = await browser.newPage();
+
+    await page.setContent(html, {
+      waitUntil: 'networkidle0'
     });
 
-    try {
-        const page = await browser.newPage();
+    const pdfBuffer = await page.pdf({
+      format: 'A4',
+      printBackground: true
+    });
 
-        await page.setContent(html, {
-            waitUntil: 'networkidle0'
-        });
-
-        const pdfBuffer = await page.pdf({
-            format: 'A4',
-            printBackground: true
-        });
-
-        return pdfBuffer;
-    } finally {
-        await browser.close();
-    }
+    return pdfBuffer;
+  } finally {
+    await browser.close();
+  }
 };
 
 
 // Delete Invoice
 export const deleteInvoice = async (invoiceId) => {
-    const invoice = await Invoice.findById(invoiceId);
+  const invoice = await Invoice.findById(invoiceId);
 
-    if (!invoice) {
-        throw new Error('Invoice not found');
-    }
+  if (!invoice) {
+    throw new Error('Invoice not found');
+  }
 
-    await Invoice.findByIdAndDelete(invoiceId);
+  await Invoice.findByIdAndDelete(invoiceId);
 
-    return {
-        message: 'Invoice deleted successfully'
-    };
+  return {
+    message: 'Invoice deleted successfully'
+  };
 };
 
 
 // Default Export
 const invoiceService = {
-    createInvoice,
-    getAllInvoices,
-    getInvoiceById,
-    getInvoiceByOrderId,
-    generatePdf,
-    deleteInvoice
+  createInvoice,
+  getAllInvoices,
+  getInvoiceById,
+  getInvoiceByOrderId,
+  generatePdf,
+  deleteInvoice
 };
 
 export default invoiceService;
