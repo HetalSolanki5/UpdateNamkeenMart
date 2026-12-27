@@ -60,3 +60,78 @@ export const sendOrderConfirmationEmail = async (user, order) => {
     return { sent: false, error: err.message };
   }
 };
+
+export const sendPromotionalEmailBatch = async ({ emails = [], subject = 'Special Offer from Rameshwar Namkeen!', message }) => {
+  const uniqueEmails = Array.from(
+    new Set(
+      emails
+        .map((e) => (typeof e === 'string' ? e.trim().toLowerCase() : ''))
+        .filter((e) => e.includes('@'))
+    )
+  );
+
+  if (uniqueEmails.length === 0) {
+    return {
+      mode: 'test',
+      status: 'failed',
+      recipientCount: 0,
+      providerResponse: { message: 'No valid email addresses.' }
+    };
+  }
+
+  const transporter = getTransporter();
+  if (!transporter) {
+    console.log('\n=== [EMAIL TEST MODE] PROMOTIONAL EMAIL SIMULATION ===');
+    console.log(`Recipients (${uniqueEmails.length}):`, uniqueEmails.join(', '));
+    console.log(`Subject: ${subject}`);
+    console.log(`Message: ${message}`);
+    console.log('======================================================\n');
+
+    return {
+      mode: 'test',
+      status: 'simulated (test mode)',
+      recipientCount: uniqueEmails.length,
+      providerResponse: { simulated: true, recipients: uniqueEmails }
+    };
+  }
+
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; border: 1px solid #f0e0e0; border-radius: 12px; overflow: hidden;">
+      <div style="background-color: #C62828; color: #ffffff; padding: 20px; text-align: center;">
+        <h2 style="margin: 0;">AUM Rameshwar Namkeen</h2>
+        <p style="margin: 4px 0 0; font-size: 13px; color: #FFE082;">Special Promotional Offer</p>
+      </div>
+      <div style="padding: 24px; color: #333333; line-height: 1.6; white-space: pre-line;">
+        ${message}
+      </div>
+      <div style="background: #FFF9F9; padding: 14px; text-align: center; font-size: 12px; color: #777;">
+        Thank you for being a valued Rameshwar Namkeen customer!
+      </div>
+    </div>
+  `;
+
+  try {
+    await transporter.sendMail({
+      from: `"Rameshwar Namkeen" <${process.env.EMAIL_USER.trim()}>`,
+      bcc: uniqueEmails,
+      subject,
+      text: message,
+      html
+    });
+    console.log(`✅ Promotional email sent to ${uniqueEmails.length} recipient(s).`);
+    return {
+      mode: 'live',
+      status: 'accepted by gateway',
+      recipientCount: uniqueEmails.length,
+      providerResponse: { accepted: uniqueEmails.length }
+    };
+  } catch (err) {
+    console.error('❌ Promotional email error:', err.message);
+    return {
+      mode: 'live',
+      status: 'failed',
+      recipientCount: uniqueEmails.length,
+      providerResponse: { error: err.message }
+    };
+  }
+};

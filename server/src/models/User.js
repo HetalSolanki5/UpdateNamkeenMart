@@ -48,6 +48,13 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true
     },
+    smsConsent: {
+      type: Boolean,
+      default: false
+    },
+    smsConsentUpdatedAt: {
+      type: Date
+    },
     wholesalerStatus: {
       type: String,
       enum: ['pending', 'approved', 'rejected'],

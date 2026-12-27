@@ -1,12 +1,31 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { updateSmsConsent } from '../../api/authApi.js';
 import { getMyOrders } from '../../api/orderApi.js';
 import { getAddresses } from '../../api/addressApi.js';
 import { useCart } from '../../context/CartContext.jsx';
 
 const CustomerHome = () => {
   const { user, logoutUser } = useAuth();
+  const [smsConsent, setSmsConsent] = useState(Boolean(user?.smsConsent));
+  const [savingConsent, setSavingConsent] = useState(false);
+  const [consentMsg, setConsentMsg] = useState(null);
+
+  const handleToggleSmsConsent = async () => {
+    const nextVal = !smsConsent;
+    setSavingConsent(true);
+    setConsentMsg(null);
+    try {
+      await updateSmsConsent(nextVal);
+      setSmsConsent(nextVal);
+      setConsentMsg(nextVal ? 'Promotional Emails enabled.' : 'Promotional Email consent withdrawn.');
+    } catch (err) {
+      setConsentMsg(err.response?.data?.message || 'Failed to update SMS preference.');
+    } finally {
+      setSavingConsent(false);
+    }
+  };
   const { cart } = useCart();
   const navigate = useNavigate();
 
@@ -298,6 +317,39 @@ const CustomerHome = () => {
           </p>
         </Link>
       </div>
+
+      {/* Promotional Email Consent Preference */}
+      {user && (
+        <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h3 className="font-bold text-gray-900 text-sm">Promotional Email Preferences</h3>
+            <p className="text-xs text-gray-500 mt-0.5">
+              {smsConsent
+                ? 'You are opted in to receive festive offers and updates via Email.'
+                : 'You are currently not receiving promotional Emails.'}
+            </p>
+            {consentMsg && (
+              <p className="text-xs font-semibold text-[#C62828] mt-1">{consentMsg}</p>
+            )}
+          </div>
+          <button
+            type="button"
+            disabled={savingConsent}
+            onClick={handleToggleSmsConsent}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer shrink-0 ${
+              smsConsent
+                ? 'bg-gray-100 text-gray-700 hover:bg-red-50 hover:text-[#C62828]'
+                : 'bg-[#C62828] text-white hover:bg-[#8E1B1B]'
+            }`}
+          >
+            {savingConsent
+              ? 'Updating...'
+              : smsConsent
+              ? 'Withdraw Email Consent'
+              : 'Enable Promotional Emails'}
+          </button>
+        </div>
+      )}
     </div>
   );
 };

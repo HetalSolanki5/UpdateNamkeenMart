@@ -1,5 +1,7 @@
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
+import { rateLimit } from 'express-rate-limit';
 import mongoose from 'mongoose';
 import { env } from './config/env.js';
 
@@ -16,12 +18,44 @@ import wholesaleRoutes from './routes/wholesale.routes.js';
 
 const app = express();
 
-// Middleware
+// Security & Middleware
+app.use(helmet());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
-app.use(cors({
-  origin: [env.CLIENT_URL, 'http://127.0.0.1:5173', 'http://localhost:5173']
-}));
+
+const allowedOrigins = (env.CLIENT_URL || 'http://localhost:5173')
+  .split(',')
+  .map((o) => o.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
+if (env.NODE_ENV !== 'production') {
+  for (const devOrigin of ['http://localhost:5173', 'http://localhost:5174', 'http://127.0.0.1:5173']) {
+    if (!allowedOrigins.includes(devOrigin)) {
+      allowedOrigins.push(devOrigin);
+    }
+  }
+}
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error('Not allowed by CORS'));
+    },
+    credentials: true
+  })
+);
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 100,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'Too many requests, please try again later.' }
+});
+app.use('/api/auth', authLimiter);
 
 // Routes
 app.use('/api/auth', authRoutes);

@@ -3,7 +3,7 @@ import generateToken from '../utils/generateToken.js';
 
 export const registerCustomer = async (req, res, next) => {
   try {
-    const { name, email, phone, password, address } = req.body;
+    const { name, email, phone, password, address, smsConsent } = req.body;
 
     // Check for existing user
     const emailExists = await User.findOne({ email });
@@ -17,7 +17,9 @@ export const registerCustomer = async (req, res, next) => {
       email,
       phone,
       password,
-      role: 'customer' 
+      role: 'customer',
+      smsConsent: Boolean(smsConsent),
+      smsConsentUpdatedAt: Boolean(smsConsent) ? new Date() : undefined
     };
 
     if (address) {
@@ -105,6 +107,30 @@ export const logout = (req, res) => {
 
 export const getMe = (req, res) => {
   return res.status(200).json({ user: req.user });
+};
+
+export const updateSmsConsent = async (req, res, next) => {
+  try {
+    const { smsConsent } = req.body;
+    if (typeof smsConsent !== 'boolean') {
+      return res.status(400).json({ message: 'smsConsent must be a boolean' });
+    }
+
+    const updatedUser = await User.findByIdAndUpdate(
+      req.user._id,
+      { smsConsent, smsConsentUpdatedAt: new Date() },
+      { new: true }
+    );
+
+    return res.status(200).json({
+      message: smsConsent
+        ? 'Promotional SMS consent enabled.'
+        : 'Promotional SMS consent withdrawn.',
+      user: updatedUser
+    });
+  } catch (error) {
+    next(error);
+  }
 };
 
 // --- FORGOT PASSWORD FLOW (OTP BASED) ---

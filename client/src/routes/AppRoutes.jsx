@@ -51,6 +51,7 @@ import AdminReviewsPage from '../pages/admin/AdminReviewsPage.jsx';
 import AdminPaymentsPage from '../pages/admin/AdminPaymentsPage.jsx';
 import AdminReportsPage from '../pages/admin/AdminReportsPage.jsx';
 import AdminDailyReportPage from '../pages/admin/AdminDailyReportPage.jsx';
+import AdminPromotionalSmsPage from '../pages/admin/AdminPromotionalSmsPage.jsx';
 import AdminAuditLogsPage from '../pages/admin/AdminAuditLogsPage.jsx';
 import AdminSettingsPage from '../pages/admin/AdminSettingsPage.jsx';
 
@@ -184,6 +185,7 @@ const AppRoutes = () => {
         <Route path="payments" element={<AdminPaymentsPage />} />
         <Route path="reports" element={<AdminReportsPage />} />
         <Route path="daily-report" element={<AdminDailyReportPage />} />
+        <Route path="promotional-sms" element={<AdminPromotionalSmsPage />} />
         <Route path="audit-logs" element={<AdminAuditLogsPage />} />
         <Route path="settings" element={<AdminSettingsPage />} />
       </Route>

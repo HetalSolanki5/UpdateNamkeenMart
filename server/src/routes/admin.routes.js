@@ -1,6 +1,12 @@
 import express from 'express';
+import { rateLimit } from 'express-rate-limit';
 import { protect } from '../middleware/auth.js';
 import { authorize } from '../middleware/role.js';
+import {
+  getSmsCustomers,
+  sendPromotionalSms,
+  getSmsHistory
+} from '../controllers/admin/adminSms.controller.js';
 import { validate } from '../middleware/validate.js';
 import { adminAccountRules } from '../validators/admin.validator.js';
 
@@ -148,5 +154,18 @@ router.put('/stock/:variantId/release', releaseStock);
 // Part G: Audit Log Viewing
 // ==========================================
 router.get('/audit-logs', getAuditLogs);
+
+const smsRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'Too many promotional SMS requests. Please try again later.' }
+});
+
+// Promotional SMS (Admin only)
+router.get('/sms/customers', getSmsCustomers);
+router.post('/sms/send', smsRateLimiter, sendPromotionalSms);
+router.get('/sms/history', getSmsHistory);
 
 export default router;

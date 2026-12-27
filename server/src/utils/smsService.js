@@ -1,3 +1,6 @@
+import User from '../models/User.js';
+import { sendPromotionalSmsBatch } from '../services/smsProvider.service.js';
+
 /**
  * Fast2SMS Service Helper
  * Sends transactional SMS notifications (e.g. Order Confirmation) via Fast2SMS API.
@@ -56,14 +59,33 @@ export const sendFast2SMS = async ({ phone, message }) => {
 };
 
 export const sendOrderConfirmationSMS = async (user, order) => {
-  if (!user?.phone || !order) return;
+  if (!order) return;
 
   const orderNo = order.orderNumber || order._id?.toString().slice(-6).toUpperCase();
   const amount = order.totalAmount ?? order.total ?? 0;
-  const msg = `Namaste ${user.name || 'Customer'}! Your Rameshwar Namkeen order #${orderNo} of Rs.${amount} is confirmed. Thank you for shopping with us!`;
+  const customerName = user?.name || 'Customer';
 
-  return sendFast2SMS({
-    phone: user.phone,
-    message: msg
-  });
+  // 1. Customer confirmation SMS
+  if (user?.phone) {
+    const customerMsg = `Namaste ${customerName}! Your Rameshwar Namkeen order #${orderNo} of Rs.${amount} is confirmed. Thank you for shopping with us!`;
+    await sendPromotionalSmsBatch({
+      recipients: [user.phone],
+      message: customerMsg
+    });
+  }
+
+  // 2. Admin notification SMS (to all active admins with a phone number, or ADMIN_ALERT_PHONE)
+  const admins = await User.find({ role: 'admin', isActive: true }).select('phone').lean();
+  const adminPhones = admins.map((a) => a.phone).filter(Boolean);
+  if (process.env.ADMIN_ALERT_PHONE) {
+    adminPhones.push(process.env.ADMIN_ALERT_PHONE);
+  }
+
+  if (adminPhones.length > 0) {
+    const adminMsg = `New Order Alert! Order #${orderNo} of Rs.${amount} placed by ${customerName} (${user?.phone || 'N/A'}).`;
+    await sendPromotionalSmsBatch({
+      recipients: adminPhones,
+      message: adminMsg
+    });
+  }
 };

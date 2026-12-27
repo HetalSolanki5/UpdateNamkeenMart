@@ -14,6 +14,7 @@ const RegisterCustomerPage = () => {
     phone: '',
     password: '',
     confirmPassword: '',
+    smsConsent: false,
     houseBuilding: '',
     subAddressArea: '',
     city: '',
@@ -66,6 +67,7 @@ const RegisterCustomerPage = () => {
         phone: formData.phone,
         password: formData.password,
         confirmPassword: formData.confirmPassword,
+        smsConsent: Boolean(formData.smsConsent),
       };
 
       if (formData.houseBuilding || formData.city || formData.state || formData.pincode) {
@@ -122,6 +124,21 @@ const RegisterCustomerPage = () => {
               <FormInput label="State" name="state" value={formData.state} onChange={handleChange} />
             </div>
             <FormInput label="Pincode" name="pincode" value={formData.pincode} onChange={handleChange} />
+          </div>
+
+          <div className="mb-5 p-3 bg-[#FFF9F9] border border-gray-200 rounded-lg">
+            <label className="flex items-start gap-2.5 text-xs text-gray-700 cursor-pointer">
+              <input
+                type="checkbox"
+                name="smsConsent"
+                checked={formData.smsConsent}
+                onChange={(e) => setFormData({ ...formData, smsConsent: e.target.checked })}
+                className="mt-0.5 accent-[var(--brand-red)]"
+              />
+              <span>
+                I agree to receive promotional Emails &amp; festive updates from Rameshwar Namkeen. (Optional — you can withdraw anytime in your profile.)
+              </span>
+            </label>
           </div>
 
           <button 

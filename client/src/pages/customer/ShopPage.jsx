@@ -60,7 +60,37 @@ const ShopPage = () => {
         page: params.page,
         limit: params.limit
       });
-      setProducts(data?.products || []);
+      const fetched = data?.products || [];
+      const priorityOrder = [
+        'nadiyadi mix',
+        'moong dal',
+        'lasan chavanu',
+        'khatu mithu',
+        'gathiya',
+        'dal muth',
+        'chana dal',
+        'nylon sev',
+        'aloo sev',
+        'lal sev',
+        'panjabi chavanu',
+        'papad chavanu',
+        'ratlami sev',
+        'usal sev'
+      ];
+
+      const sortedProducts =
+        params.sort === 'newest'
+          ? [...fetched].sort((a, b) => {
+              const idxA = priorityOrder.indexOf((a.productName || '').trim().toLowerCase());
+              const idxB = priorityOrder.indexOf((b.productName || '').trim().toLowerCase());
+              if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+              if (idxA !== -1) return -1;
+              if (idxB !== -1) return 1;
+              return 0;
+            })
+          : fetched;
+
+      setProducts(sortedProducts);
       setPagination({
         page: data?.page || 1,
         totalPages: data?.totalPages || 1,

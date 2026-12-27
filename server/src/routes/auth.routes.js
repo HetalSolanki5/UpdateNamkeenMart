@@ -5,6 +5,7 @@ import {
   login, 
   logout, 
   getMe,
+  updateSmsConsent,
   forgotPassword,
   verifyResetOTP,
   resetPassword,
@@ -24,6 +25,7 @@ router.post('/register/wholesaler', registerWholesalerRules, validate, registerW
 router.post('/login', loginRules, validate, login);
 router.post('/logout', logout);
 router.get('/me', protect, getMe);
+router.put('/sms-consent', protect, updateSmsConsent);
 
 // Forgot & Reset Password
 router.post('/forgot-password', forgotPassword);
