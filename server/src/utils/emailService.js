@@ -135,3 +135,92 @@ export const sendPromotionalEmailBatch = async ({ emails = [], subject = 'Specia
     };
   }
 };
+
+export const sendPasswordResetOtpEmail = async (user, otp) => {
+  const transporter = getTransporter();
+  if (!transporter) {
+    console.warn('⚠️ EMAIL_USER / EMAIL_PASS not set in server/.env. Skipping OTP email.');
+    return { sent: false, reason: 'missing_email_credentials' };
+  }
+
+  if (!user?.email || !otp) {
+    return { sent: false, reason: 'missing_user_or_otp' };
+  }
+
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; border: 1px solid #f0e0e0; border-radius: 12px; overflow: hidden;">
+      <div style="background-color: #C62828; color: #ffffff; padding: 20px; text-align: center;">
+        <h2 style="margin: 0;">AUM Rameshwar Namkeen</h2>
+        <p style="margin: 4px 0 0; font-size: 13px; color: #FFE082;">Password Reset OTP</p>
+      </div>
+      <div style="padding: 24px; color: #333333; line-height: 1.6;">
+        <p>Namaste <strong>${user.name || 'Customer'}</strong>,</p>
+        <p>Use the following 6-digit OTP to reset your password. It is valid for 10 minutes:</p>
+        <div style="background: #FFF9F9; border: 1px dashed #C62828; border-radius: 8px; padding: 16px; margin: 16px 0; text-align: center;">
+          <span style="font-size: 28px; font-weight: bold; letter-spacing: 6px; color: #C62828;">${otp}</span>
+        </div>
+        <p style="font-size: 13px; color: #666;">If you did not request a password reset, please ignore this email.</p>
+      </div>
+    </div>
+  `;
+
+  try {
+    await transporter.sendMail({
+      from: `"Rameshwar Namkeen" <${process.env.EMAIL_USER.trim()}>`,
+      to: user.email,
+      subject: 'Password Reset OTP — Rameshwar Namkeen',
+      html
+    });
+    console.log(`✅ Password reset OTP email sent to ${user.email}`);
+    return { sent: true };
+  } catch (err) {
+    console.error('❌ OTP email send error:', err.message);
+    return { sent: false, error: err.message };
+  }
+};
+
+export const sendWelcomeEmail = async (user) => {
+  const transporter = getTransporter();
+  if (!transporter) {
+    console.warn('⚠️ EMAIL_USER / EMAIL_PASS not set in server/.env. Skipping welcome email.');
+    return { sent: false, reason: 'missing_email_credentials' };
+  }
+
+  if (!user?.email) {
+    return { sent: false, reason: 'missing_user_email' };
+  }
+
+  const roleLabel = user.role === 'wholesaler' ? 'Wholesaler' : 'Customer';
+  const extraNote = user.role === 'wholesaler'
+    ? '<p>Your wholesaler account is currently pending admin approval. You will be able to log in once approved.</p>'
+    : '<p>You can now log in and explore our authentic Gujarati namkeen &amp; sweets.</p>';
+
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; border: 1px solid #f0e0e0; border-radius: 12px; overflow: hidden;">
+      <div style="background-color: #C62828; color: #ffffff; padding: 20px; text-align: center;">
+        <h2 style="margin: 0;">AUM Rameshwar Namkeen</h2>
+        <p style="margin: 4px 0 0; font-size: 13px; color: #FFE082;">Welcome to Rameshwar Namkeen</p>
+      </div>
+      <div style="padding: 24px; color: #333333; line-height: 1.6;">
+        <p>Namaste <strong>${user.name || roleLabel}</strong>,</p>
+        <p>Thank you for registering as a <strong>${roleLabel}</strong> with Rameshwar Namkeen!</p>
+        ${extraNote}
+        <p style="font-size: 13px; color: #666;">Registered Email: ${user.email}</p>
+      </div>
+    </div>
+  `;
+
+  try {
+    await transporter.sendMail({
+      from: `"Rameshwar Namkeen" <${process.env.EMAIL_USER.trim()}>`,
+      to: user.email,
+      subject: 'Welcome to Rameshwar Namkeen!',
+      html
+    });
+    console.log(`✅ Welcome email sent to ${user.email}`);
+    return { sent: true };
+  } catch (err) {
+    console.error('❌ Welcome email send error:', err.message);
+    return { sent: false, error: err.message };
+  }
+};

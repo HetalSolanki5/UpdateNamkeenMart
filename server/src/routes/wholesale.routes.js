@@ -6,6 +6,8 @@ import { getWholesaleProducts, computeStockStatus } from '../controllers/product
 import { protect } from '../middleware/auth.js';
 import { authorize } from '../middleware/role.js';
 import { Product, Variant, Stock, WholesaleOrder, WholesaleOrderItem, Payment } from '../models/index.js';
+import { invoiceHtml } from '../templates/invoice.template.js';
+import { htmlToPdfBuffer } from '../utils/pdfGenerator.js';
 
 const router = express.Router();
 
@@ -340,6 +342,74 @@ router.get('/invoices/:orderId', async (req, res, next) => {
         items
       }
     });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// GET /api/wholesale/invoices/:orderId/pdf
+router.get('/invoices/:orderId/pdf', async (req, res, next) => {
+  try {
+    const { orderId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(orderId)) {
+      return res.status(400).json({ message: 'Invalid order ID' });
+    }
+    const order = await WholesaleOrder.findOne({ _id: orderId, wholesalerId: req.user._id }).lean();
+    if (!order) {
+      return res.status(404).json({ message: 'Invoice not found' });
+    }
+    const items = await WholesaleOrderItem.find({ wholesaleOrderId: order._id }).lean();
+    const invoiceNumber = `INV-${order.orderNumber}`;
+    const addr = order.deliveryAddressSnapshot || {};
+    const formattedAddress = [
+      addr.houseBuilding,
+      addr.subAddressArea,
+      addr.landmark,
+      addr.city,
+      addr.state,
+      addr.pincode
+    ].filter(Boolean).join(', ');
+
+    const invoiceData = {
+      invoiceNumber,
+      orderNumber: order.orderNumber,
+      invoiceDate: order.createdAt,
+      billedBy: {
+        name: 'Rameshwar Namkeen',
+        tagline: 'Authentic Taste of Gujarat',
+        address: 'Plot No. 12, GIDC Industrial Estate, Rajkot, Gujarat - 360003',
+        phone: '+91 98765 43210',
+        email: 'sales@ramshewarnamkeen.com',
+        gstin: '24AAACR1234M1Z5'
+      },
+      shippedTo: {
+        receiverName: req.user.businessName || req.user.name || 'Wholesaler',
+        phone: req.user.phone || 'N/A',
+        address: formattedAddress || 'Address on file'
+      },
+      customerName: req.user.businessName || req.user.name,
+      phone: req.user.phone,
+      address: formattedAddress || 'Address on file',
+      items: items.map((it) => ({
+        productName: it.productNameSnapshot || 'Namkeen Item',
+        variant: it.variantSnapshot || 'Bulk Pack',
+        quantity: it.quantity || 1,
+        unitPrice: it.unitPrice || 0,
+        subtotal: it.subtotal || 0
+      })),
+      deliveryCharge: order.deliveryCharge || 0,
+      cartDiscountAmount: 0,
+      totalAmount: order.totalAmount || 0,
+      paymentMethod: order.paymentMethod || 'online',
+      paymentStatus: order.paymentStatus || 'pending'
+    };
+
+    const html = invoiceHtml(invoiceData);
+    const pdfBuffer = await htmlToPdfBuffer(html);
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${invoiceNumber}.pdf"`);
+    return res.send(pdfBuffer);
   } catch (error) {
     next(error);
   }

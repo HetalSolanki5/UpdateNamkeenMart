@@ -1,5 +1,6 @@
 import { User } from '../models/index.js';
 import generateToken from '../utils/generateToken.js';
+import { sendPasswordResetOtpEmail, sendWelcomeEmail } from '../utils/emailService.js';
 
 export const registerCustomer = async (req, res, next) => {
   try {
@@ -28,6 +29,8 @@ export const registerCustomer = async (req, res, next) => {
 
     const user = await User.create(newUserData);
     const token = generateToken(user);
+
+    sendWelcomeEmail(user).catch((err) => console.error('Welcome email error:', err.message));
 
     return res.status(201).json({ message: 'Registration successful', token, user });
   } catch (error) {
@@ -60,6 +63,8 @@ export const registerWholesaler = async (req, res, next) => {
     }
 
     const user = await User.create(newUserData);
+
+    sendWelcomeEmail(user).catch((err) => console.error('Welcome email error:', err.message));
 
     // No token returned here as they wait for admin approval
     return res.status(201).json({ 
@@ -165,9 +170,11 @@ export const forgotPassword = async (req, res, next) => {
     console.log(`Valid for 10 minutes (expires at: ${expiresAt.toLocaleTimeString()})`);
     console.log(`========================================\n`);
 
+    await sendPasswordResetOtpEmail(user, otp);
+
     return res.status(200).json({
       success: true,
-      message: 'OTP generated and sent successfully. Please check your console.'
+      message: 'OTP sent to your registered email.'
     });
   } catch (error) {
     next(error);
